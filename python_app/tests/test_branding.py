@@ -121,3 +121,18 @@ def test_rename_keeps_existing_project_and_license_signing_identifiers():
     # Keeping them avoids breaking existing project archives and issued licenses.
     assert PROJECT_FORMAT == "comic-ocr-studio-project"
     assert _SIGNING_DOMAIN == b"ComicOCRStudio-License-v1:"
+
+
+def test_python_version_matches_the_public_app_version():
+    """__version__ feeds the Windows installer's file version; it must never drift.
+
+    Regression: 4.90 shipped with __version__ = "4.8.5", so the offline installer
+    would have reported file version 4.8.5.0 for a 4.90 build.
+    """
+    from comic_studio import APP_VERSION, __version__
+
+    # APP_VERSION "4.90" <-> __version__ "4.9.0": compare major/minor only.
+    major, minor = (int(part) for part in __version__.split(".")[:2])
+    assert f"{major}.{minor}0" == APP_VERSION, (
+        f"__version__ {__version__!r} does not match APP_VERSION {APP_VERSION!r}"
+    )

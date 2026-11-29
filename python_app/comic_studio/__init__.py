@@ -2,4 +2,4 @@
 
 APP_NAME = "HaSaYa Studio"
 APP_VERSION = "4.90"
-__version__ = "4.8.5"
+__version__ = "4.9.0"
