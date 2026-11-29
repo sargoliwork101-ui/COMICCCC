@@ -78,7 +78,9 @@ from .schemas import (
     ResourceBudget, SessionRequest, StateUpdate, StorageFolderPickRequest, StorageSettingsUpdate, TextTranslateRequest, TranslateRequest,
 )
 from .sessions import SessionManager
-from .store import ProjectChangedError, ProjectCorruptError, ProjectStore
+from .store import (
+    MAX_IMAGE_BYTES, MAX_PDF_BYTES, ProjectChangedError, ProjectCorruptError, ProjectStore,
+)
 from .translation import (
     AI_PROVIDERS, TARGET_LANGUAGES, TranslationError, InvalidContextResponse, TranslationService, combine_translation_texts,
     distribute_translation, normalize_ai_skill, normalize_target_language, context_uses_json, _redact_diagnostic,
@@ -925,13 +927,39 @@ def create_app() -> FastAPI:
             raise HTTPException(404, 'نتیجهٔ منتظر پیدا نشد.') from exc
         return Response(status_code=204)
 
+    async def _read_upload_bounded(upload: UploadFile) -> bytes:
+        """Read an upload without ever holding more than its own ceiling in RAM.
+
+        UploadFile.read() without a limit buffered the whole body first, so an
+        oversized (or deliberately huge) file could exhaust memory long before
+        any size validation ran.  Read in chunks and stop at the ceiling.
+        """
+        name = Path(upload.filename or "image.png").name
+        limit = MAX_PDF_BYTES if Path(name).suffix.lower() == ".pdf" else MAX_IMAGE_BYTES
+        chunks: list[bytes] = []
+        total = 0
+        while True:
+            chunk = await upload.read(1024 * 1024)
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > limit:
+                human = "۵۰۰" if limit == MAX_PDF_BYTES else "۱۵۰"
+                raise HTTPException(400, f"حجم فایل «{name}» بیش از حد مجاز است (حداکثر {human} مگابایت).")
+            chunks.append(chunk)
+        return b"".join(chunks)
+
     @app.post("/api/projects/{project_id}/files")
     async def import_files(project_id: str, request: Request, files: list[UploadFile] = File(...)) -> dict[str, Any]:
         project(project_id)
         payloads = []
-        for upload in files:
-            content = await upload.read()
-            payloads.append((Path(upload.filename or "image.png").name, content))
+        try:
+            for upload in files:
+                content = await _read_upload_bounded(upload)
+                payloads.append((Path(upload.filename or "image.png").name, content))
+        except HTTPException:
+            payloads.clear()
+            raise
         if not payloads:
             raise HTTPException(400, "هیچ فایلی انتخاب نشده است.")
         activity.add(f"دریافت و آماده‌سازی {len(payloads)} فایل آغاز شد")

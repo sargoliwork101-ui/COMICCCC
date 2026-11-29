@@ -1,17 +1,21 @@
 from __future__ import annotations
 
+import asyncio
 import io
 import json
+import re
 import zipfile
 
 import httpx
 import pymupdf
 import pytest
+from fastapi import HTTPException, UploadFile
 from fastapi.testclient import TestClient
 from support_client import scoped_client
 from PIL import Image, ImageDraw
 
 from comic_studio.main import create_app
+from comic_studio.store import MAX_IMAGE_BYTES
 
 
 @pytest.fixture
@@ -45,7 +49,7 @@ def make_project(client: TestClient) -> tuple[dict, dict]:
 def test_health_and_static_shell(client):
     health = client.get("/api/health")
     assert health.status_code == 200
-    assert health.json()["version"] == "4.89"
+    assert health.json()["version"] == "4.90"
     assert health.json()["scraping"] is False
     assert client.get("/").status_code == 200
     index_html = client.get("/").text
@@ -3345,7 +3349,7 @@ def test_v400_optional_custom_storage_migration_validation_and_roundtrip(tmp_pat
     import comic_studio.ocr_worker as worker_mod
     import comic_studio.ocr as ocr_mod
 
-    assert APP_VERSION == "4.89"
+    assert APP_VERSION == "4.90"
 
     default_root = tmp_path / "default_c_drive"
     custom_root = tmp_path / "custom_d_drive" / "HaSaYaStudio"
@@ -6099,3 +6103,93 @@ def test_export_of_a_page_whose_file_vanished_says_so_without_leaking_a_path(cli
     assert "پیدا نشد" in detail
     assert str(paths.data_dir()) not in detail, "the response must not leak the data directory"
     assert "Traceback" not in detail
+
+
+# The standing project rule: never put dir="ltr" on an element whose text
+# contains Persian words - LTR forces the Persian run to the wrong end and the
+# sentence reads backwards. Latin-only labels (Ctrl+F, CLIC1., 0%) stay LTR.
+_DIR_LTR_VIOLATION_RE = re.compile(
+    r'<(bdi|code|span|strong|em|small|b)\b[^>]*?\bdir=["\']ltr["\'][^>]*?>(.*?)</\1>', re.S
+)
+_PERSIAN_TEXT_RE = re.compile(r'[\u0600-\u06FF]')
+
+
+def test_no_ltr_element_contains_persian_words():
+    from pathlib import Path
+
+    static = Path(__file__).resolve().parents[1] / "comic_studio" / "static"
+    violations = []
+    for path in sorted(list(static.glob("*.html")) + list(static.glob("*.js"))):
+        source = path.read_text(encoding="utf-8")
+        for match in _DIR_LTR_VIOLATION_RE.finditer(source):
+            inner = re.sub(r"<[^>]+>", "", match.group(2)).strip()
+            if _PERSIAN_TEXT_RE.search(inner):
+                line = source[: match.start()].count("\n") + 1
+                violations.append(f"{path.name}:{line} <{match.group(1)}> {inner[:50]!r}")
+    assert not violations, "dir=ltr on Persian text:\n" + "\n".join(violations)
+
+
+def test_oversized_upload_is_rejected_without_buffering_the_whole_body(client):
+    """A huge upload must be cut off at the ceiling, not read into RAM first."""
+    get_reader = None
+    for route in client.app.routes:
+        if getattr(route, "path", "") == "/api/projects/{project_id}/files":
+            for cell in route.endpoint.__closure__ or ():
+                value = cell.cell_contents
+                if callable(value) and getattr(value, "__name__", "") == "_read_upload_bounded":
+                    get_reader = value
+    assert get_reader is not None, "the bounded upload reader must exist"
+
+    class _Stream:
+        def __init__(self, total):
+            self.remaining = total
+        def seek(self, *args):
+            return 0
+        def tell(self):
+            return 0
+
+    class _CountingUpload(UploadFile):
+        def __init__(self, total):
+            self.remaining = total
+            self.read_bytes = 0
+            super().__init__(file=_Stream(total), filename="big.png")
+        async def read(self, size=-1):
+            size = 1024 * 1024 if (size is None or size < 0) else size
+            taken = min(size, self.remaining)
+            self.remaining -= taken
+            self.read_bytes += taken
+            return b"\0" * taken
+
+    upload = _CountingUpload(5 * 1024 ** 3)
+    with pytest.raises(HTTPException) as caught:
+        asyncio.run(get_reader(upload))
+    assert caught.value.status_code == 400
+    assert "۱۵۰" in caught.value.detail
+    assert upload.read_bytes <= MAX_IMAGE_BYTES + 1024 * 1024, "the reader must stop at the ceiling"
+
+
+def test_every_extension_test_file_runs_in_the_extension_suite():
+    """A test file that no runner calls rots silently.
+
+    tests/test-page-translation-image-pick.js documented a real pick-mode
+    behaviour that had never been implemented, and nothing caught it because
+    `npm test` did not include the file. Keep every tests/test-*.js entry
+    wired into the runner so that cannot happen again.
+    """
+    from pathlib import Path
+
+    repo = Path(__file__).resolve().parents[2]
+    declared = []
+    for path in sorted(repo.glob("tests/test-*.js")):
+        declared.append(path.name)
+    assert declared, "the extension test folder must not be empty"
+
+    scripts = json.loads((repo / "package.json").read_text(encoding="utf-8"))["scripts"]
+    runner = " ".join(str(value) for value in scripts.values())
+    # Suites that need a real browser are launched by the studio harness instead.
+    browser_only = {"test-extension-browser.cjs", "test-studio-checks.cjs"}
+    orphans = [
+        name for name in declared
+        if name not in browser_only and f"tests/{name}" not in runner
+    ]
+    assert not orphans, "extension tests not run by any suite: " + ", ".join(orphans)

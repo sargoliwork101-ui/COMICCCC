@@ -24,6 +24,11 @@ DEFAULT_PDF_IMPORT_SCALE = 4.0
 MAX_PDF_RENDER_SIDE_PX = 16_000.0
 MAX_PDF_RENDER_PIXELS = 96_000_000.0
 ALLOWED_IMAGES = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif"}
+# Per-file ceilings.  They are enforced at the HTTP boundary *while* the body is
+# read (see main.py) and again here as a last line of defence: a multi-gigabyte
+# upload used to be buffered into RAM in full before the size check could say no.
+MAX_IMAGE_BYTES = 150 * 1024 * 1024
+MAX_PDF_BYTES = 500 * 1024 * 1024
 
 
 class ProjectChangedError(Exception):
@@ -425,7 +430,7 @@ class ProjectStore:
 
     @staticmethod
     def _normalize_and_validate_image_bytes(filename: str, content: bytes) -> tuple[bytes, str, int, int]:
-        if len(content) > 150 * 1024 * 1024:
+        if len(content) > MAX_IMAGE_BYTES:
             raise ValueError(f"حجم تصویر «{filename}» بیش از حد مجاز است (حداکثر ۱۵۰ مگابایت).")
         try:
             with Image.open(io.BytesIO(content)) as im:
@@ -684,7 +689,7 @@ class ProjectStore:
         *,
         progress_span: tuple[float, float] = (0.0, 0.96),
     ) -> None:
-        if len(content) > 500 * 1024 * 1024:
+        if len(content) > MAX_PDF_BYTES:
             raise ValueError("حجم فایل PDF بیش از حد مجاز است.")
         import pymupdf as fitz
 

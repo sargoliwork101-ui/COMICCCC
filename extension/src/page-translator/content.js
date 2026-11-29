@@ -409,11 +409,60 @@
     state.pickMode = true;
     syncPageSelection(state);
     const updateCount = () => updatePickStatus(state);
+    // An <img> carries no text of its own, so walking parentElement never
+    // reaches a text group and the click did nothing at all - in pick mode the
+    // reader could see a picture, want its caption, and get no reaction.
+    // Resolve an image to the nearest selectable text: the figure caption
+    // first, then the closest paragraph/heading block.
+    const groupForImage = (image) => {
+      const figure = image.closest('figure, [role="figure"]');
+      if (figure) {
+        // The caption belongs to the picture, so it wins over anything outside.
+        const inside = state.groups.find((candidate) => (
+          /^(figcaption|caption)$/i.test(candidate.block.tagName || '')
+          && figure.contains(candidate.block)
+        ));
+        if (inside) return inside;
+        const nested = state.groups.find((candidate) => figure.contains(candidate.block));
+        if (nested) return nested;
+      }
+      let node = image.parentElement;
+      while (node) {
+        const match = state.groups.find((candidate) => candidate.block === node);
+        if (match) return match;
+        node = node.parentElement;
+      }
+      // Nothing up the tree: fall back to document order (the nearest block
+      // that follows the image is the caption in almost every article layout).
+      // 4 follows / 2 precedes in compareDocumentPosition - spelled as numbers
+      // so the injected content script needs no extra globals.
+      const all = [...state.groups].sort((a, b) => (
+        a.block.compareDocumentPosition(b.block) & 2 ? 1 : -1
+      ));
+      const after = all.find((candidate) => image.compareDocumentPosition(candidate.block) & 4);
+      if (after) return after;
+      return all.length ? all[all.length - 1] : null;
+    };
     state.pickClickHandler = (event) => {
       const target = event.target && (event.target.nodeType === 1 ? event.target : event.target.parentElement);
       if (!target || target.closest('[data-wtpdf-page-translation-ui]')) return;
       let element = target;
       let group = null;
+      const image = target.closest('img, picture, svg[role="img"]');
+      if (image) {
+        group = groupForImage(image);
+        if (group) {
+          // Stop the site's own lightbox/zoom from opening over the pick UI.
+          event.preventDefault();
+          event.stopPropagation();
+          if (typeof event.stopImmediatePropagation === 'function') event.stopImmediatePropagation();
+          if (state.selectedGroups.has(group.id)) state.selectedGroups.delete(group.id);
+          else state.selectedGroups.add(group.id);
+          syncPageSelection(state);
+          updateCount();
+          return;
+        }
+      }
       while (element && !group) {
         group = state.groupByBlock.get(element) || null;
         element = element.parentElement;
