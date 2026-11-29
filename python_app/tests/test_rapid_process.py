@@ -166,3 +166,149 @@ def test_windowed_entry_dispatches_worker_before_gui_stdio_fallback(monkeypatch)
         runpy.run_path(str(Path(__file__).parents[1] / 'run.py'), run_name='__main__')
     assert exit_info.value.code == 0
     assert calls == ['restore', 'v6']
+
+
+# --- Gap coverage: structured worker failures and process teardown -----------
+
+FAILING_WORKER = r'''
+import json, sys, time
+from PIL import Image
+for line in sys.stdin:
+    req = json.loads(line)
+    lang = req['language']
+    if lang == 'report-error':
+        print(json.dumps(dict(ok=False, error='model file missing', using_gpu=False)), flush=True)
+        continue
+    if lang == 'exit-silently':
+        sys.exit(0)
+    if lang == 'slow-exit':
+        time.sleep(60)
+    with Image.open(req['path']) as im:
+        assert im.width > 0
+    print(json.dumps(dict(ok=True, result=[], using_gpu=False)), flush=True)
+'''
+
+
+@pytest.fixture
+def failing_client(tmp_path, monkeypatch):
+    monkeypatch.setenv('COMIC_STUDIO_DATA', str(tmp_path / 'data'))
+    real_popen = subprocess.Popen
+
+    def popen(command, **kwargs):
+        return real_popen([sys.executable, '-u', '-c', FAILING_WORKER], **kwargs)
+
+    monkeypatch.setattr('comic_studio.rapid_process.subprocess.Popen', popen)
+    worker = RapidProcess('v6')
+    try:
+        yield worker
+    finally:
+        worker.close()
+
+
+def test_worker_reported_error_becomes_ocr_error_without_guessing(failing_client):
+    """A structured {'ok': false} reply must surface its own message verbatim.
+
+    Regression risk: falling through to a generic "process died" error would
+    hide the model-file problem the worker actually reported.
+    """
+    with Image.new('RGB', (32, 32), 'white') as image:
+        with pytest.raises(OcrError, match='model file missing'):
+            failing_client.call(image, 'report-error')
+
+
+def test_worker_exiting_without_an_answer_is_reported_as_exited(failing_client):
+    """Closing stdout without a result must not look like an empty success."""
+    with Image.new('RGB', (32, 32), 'white') as image:
+        with pytest.raises(OcrError, match='worker exited'):
+            failing_client.call(image, 'exit-silently')
+    assert failing_client.pid is None, 'a dead worker must not stay cached'
+
+
+def test_timeout_message_names_the_900_second_cap(monkeypatch, tmp_path):
+    """The 900s deadline must produce a clear timeout, not a silent hang."""
+    import itertools
+    import types
+
+    monkeypatch.setenv('COMIC_STUDIO_DATA', str(tmp_path / 'data'))
+    real_popen = subprocess.Popen
+
+    def popen(command, **kwargs):
+        return real_popen([sys.executable, '-u', '-c', FAILING_WORKER], **kwargs)
+
+    monkeypatch.setattr('comic_studio.rapid_process.subprocess.Popen', popen)
+    # Advance only this module's clock: patching the global time module would
+    # also break queue.Queue's own timeout arithmetic. Each call jumps far
+    # enough that the deadline is exceeded on the first loop check.
+    ticks = itertools.count(step=10 ** 6)
+    monkeypatch.setattr(
+        'comic_studio.rapid_process.time',
+        types.SimpleNamespace(monotonic=lambda: next(ticks), strftime=time.strftime),
+    )
+    worker = RapidProcess('v6')
+    try:
+        with Image.new('RGB', (32, 32), 'white') as image:
+            with pytest.raises(OcrError, match='900'):
+                worker.call(image, 'slow-exit')
+    finally:
+        worker.close()
+
+
+def test_close_escalates_to_kill_when_terminate_is_ignored(monkeypatch):
+    """A worker that ignores terminate() must be killed, not leaked."""
+    calls = []
+
+    class Stubborn:
+        pid = 4242
+        returncode = None
+        stdin = stdout = stderr = None
+
+        def poll(self):
+            return None if 'kill' not in calls else -9
+
+        def terminate(self):
+            calls.append('terminate')
+
+        def wait(self, timeout=None):
+            calls.append(f'wait:{timeout}')
+            if 'kill' not in calls:
+                raise subprocess.TimeoutExpired('cmd', timeout)
+            return -9
+
+        def kill(self):
+            calls.append('kill')
+
+    worker = RapidProcess('v6')
+    worker.proc = Stubborn()
+    worker.close()
+    assert calls[0] == 'terminate'
+    assert 'kill' in calls, 'close() must escalate to kill()'
+    assert worker.proc is None
+
+
+def test_close_is_idempotent_and_safe_without_a_process():
+    worker = RapidProcess('v6')
+    worker.close()
+    worker.close()
+    assert worker.proc is None and worker.pid is None
+
+
+def test_cancel_marks_the_event_before_closing(monkeypatch):
+    worker = RapidProcess('v6')
+    closed = []
+    monkeypatch.setattr(worker, 'close', lambda: closed.append(True))
+    worker.cancel()
+    assert worker.cancelled.is_set() and closed == [True]
+
+
+def test_worker_log_rotates_instead_of_growing_forever(failing_client, tmp_path):
+    """Beyond 1 MiB the log rotates, so a crash loop cannot fill the disk."""
+    log = tmp_path / 'data' / 'logs' / 'rapid-worker.log'
+    log.parent.mkdir(parents=True, exist_ok=True)
+    log.write_text('x' * (1024 * 1024 + 1), encoding='utf-8')
+    with Image.new('RGB', (32, 32), 'white') as image:
+        with pytest.raises(OcrError):
+            failing_client.call(image, 'exit-silently')
+    previous = log.with_suffix('.previous.log')
+    assert previous.exists(), 'oversized log should be kept as .previous.log'
+    assert previous.stat().st_size > 1024 * 1024
+    assert log.stat().st_size < 1024 * 1024

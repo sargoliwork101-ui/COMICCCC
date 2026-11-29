@@ -27,3 +27,7 @@ seller_customers*.json
 
 # Local profiling logs, memory samples and scratch assets
 .cache/
+# Coverage tooling output (local measurements only, never committed).
+.coverage
+.coverage.*
+htmlcov/

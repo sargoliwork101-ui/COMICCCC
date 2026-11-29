@@ -66,7 +66,7 @@ npm run test:studio -- --browser
 ```
 
 - **۱۵ از ۱۵ مجموعه موفق**؛ کد خروج ۰ (اجرا با `appVersion 4.90`، `omitted: real-ocr`).
-- Python: **۶۴۴ تست موفق، ۴ تست ردشده از اجرا (skipped)**.
+- Python: **۷۹۶ تست موفق، ۶ ردشده از اجرا (skipped)، ۱ شکست موردانتظار (xfail)**.
 - رابط شبیه‌سازی‌شده: **۴۱۷ PASS / ۰ FAIL**.
 - `npm test` افزونه: **۲۲ فایل، همگی موفق**.
 - lint: پاک.
