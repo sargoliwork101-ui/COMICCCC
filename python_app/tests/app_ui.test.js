@@ -693,6 +693,101 @@ function check(name, condition) {
   const afterResize = geometry();
   check('resize handles still work after adding box dragging', afterResize.x0 === 0 && afterResize.y0 === 0 && afterResize.width === 165 && afterResize.height === 55);
   const allGeometry = () => vm.runInContext(`state.project.images[0].blocks.map((block) => { const box = boxOf(block); return { id: block.id, x0: box.x0, y0: box.y0, x1: box.x1, y1: box.y1, width: box.x1 - box.x0, height: box.y1 - box.y0, sourceX0: block.x0 }; })`, context);
+
+  // --- alignment / size guides (Visio-style) ---------------------------------
+  // Two boxes: block 1 at (0,0)-(165,55) after the resize above, block 2 must be
+  // placed so dragging block 1 can line up with it.
+  vm.runInContext(`(() => {
+    const blocks = state.project.images[0].blocks;
+    blocks[1].x0 = 300; blocks[1].y0 = 120; blocks[1].x1 = 420; blocks[1].y1 = 180;
+    delete blocks[1].tx0; delete blocks[1].ty0; delete blocks[1].tx1; delete blocks[1].ty1;
+    blocks[0].x0 = 0; blocks[0].y0 = 0; blocks[0].x1 = 100; blocks[0].y1 = 40;
+    delete blocks[0].tx0; delete blocks[0].ty0; delete blocks[0].tx1; delete blocks[0].ty1;
+    state.project.images[0].width = 500; state.project.images[0].height = 400;
+    renderEditorBoxes();
+  })()`, context);
+  const guideLayer = $('editorGuides');
+  const guideCss = fs.readFileSync(path.join(root, 'style.css'), 'utf8');
+  check('editor exposes a dedicated guide layer that never swallows pointer input',
+    !!guideLayer && guideLayer.getAttribute('aria-hidden') === 'true'
+      && /#editorGuides\{[^}]*pointer-events:none/.test(guideCss)
+      && $('editorStage').contains(guideLayer));
+
+  // Drag box 1 so its left edge lands 2px from box 2's left edge (300).
+  const firstBox = () => $('editorBoxes').querySelector('.editor-box');
+  const dragTo = (dx, dy) => {
+    const box = firstBox();
+    box.dispatchEvent(pointer('pointerdown', 5, 5));
+    box.dispatchEvent(pointer('pointermove', 5 + dx, 5 + dy));
+    const html = $('editorGuides').innerHTML;
+    const count = $('editorGuides').children.length;
+    box.dispatchEvent(pointer('pointerup', 5 + dx, 5 + dy));
+    return { html, count };
+  };
+  const snapLeft = dragTo(298, 0);
+  const snappedGeometry = allGeometry()[0];
+  check('a dragged box snaps to another box left edge and draws a vertical guide',
+    Math.abs(snappedGeometry.x0 - 300) < 0.01 && snapLeft.count >= 1
+      && snapLeft.html.includes('align-guide') && snapLeft.html.includes('data-axis="x"'));
+  check('guides disappear as soon as the drag ends', $('editorGuides').children.length === 0);
+
+  // Centre-to-centre snapping: page centre is 250; put box 1 centre there.
+  vm.runInContext(`(() => { const b = state.project.images[0].blocks[0];
+    b.x0 = 200; b.y0 = 300; b.x1 = 250; b.y1 = 340;
+    delete b.tx0; delete b.ty0; delete b.tx1; delete b.ty1; renderEditorBoxes(); })()`, context);
+  // box2 centre is (300+420)/2 = 360 on x. Move so box1 centre nears 360.
+  const snapCentre = dragTo(135, 0);   // centre 225+135 = 360, exactly on box2 centre
+  const centred = allGeometry()[0];
+  check('box centres snap to each other, not just edges',
+    Math.abs((centred.x0 + centred.x1) / 2 - 360) < 0.01 && snapCentre.html.includes('align-guide'));
+
+  // Alt bypasses snapping entirely.
+  vm.runInContext(`(() => { const b = state.project.images[0].blocks[0];
+    b.x0 = 0; b.y0 = 0; b.x1 = 100; b.y1 = 40;
+    delete b.tx0; delete b.ty0; delete b.tx1; delete b.ty1; renderEditorBoxes(); })()`, context);
+  {
+    const box = firstBox();
+    box.dispatchEvent(pointer('pointerdown', 5, 5));
+    const ev = pointer('pointermove', 5 + 298, 5);
+    Object.defineProperty(ev, 'altKey', { value: true });
+    box.dispatchEvent(ev);
+    const midCount = $('editorGuides').children.length;
+    box.dispatchEvent(pointer('pointerup', 5 + 298, 5));
+    const free = allGeometry()[0];
+    check('holding Alt disables snapping so a box can be placed freely',
+      Math.abs(free.x0 - 298) < 0.01 && midCount === 0);
+  }
+
+  // Resizing shows a size guide when the new width matches another box.
+  vm.runInContext(`(() => { const blocks = state.project.images[0].blocks;
+    blocks[0].x0 = 0; blocks[0].y0 = 200; blocks[0].x1 = 60; blocks[0].y1 = 240;
+    delete blocks[0].tx0; delete blocks[0].ty0; delete blocks[0].tx1; delete blocks[0].ty1;
+    blocks[1].x0 = 300; blocks[1].y0 = 120; blocks[1].x1 = 420; blocks[1].y1 = 180;
+    delete blocks[1].tx0; delete blocks[1].ty0; delete blocks[1].tx1; delete blocks[1].ty1;
+    selectEditorBlock(blocks[0].id, false); renderEditorBoxes(); })()`, context);
+  {
+    const box = firstBox();
+    const handle = box.querySelector('[data-dir="e"]');
+    handle.dispatchEvent(pointer('pointerdown', 60, 220));
+    box.dispatchEvent(pointer('pointermove', 118, 220));   // width 118 vs box2 width 120
+    const resizeHtml = $('editorGuides').innerHTML;
+    box.dispatchEvent(pointer('pointerup', 118, 220));
+    const resized = allGeometry()[0];
+    check('resizing draws a size guide when the new width approaches another box width',
+      resizeHtml.includes('size-guide') && Math.abs(resized.width - 118) < 0.01);
+  }
+  check('guide layer is empty after a resize finishes', $('editorGuides').children.length === 0);
+  // Restore the page and block geometry the later zoom tests rely on.
+  vm.runInContext(`(() => {
+    const item = state.project.images[0];
+    item.width = 320; item.height = 200;
+    item.blocks[0].x0 = 5; item.blocks[0].y0 = 5; item.blocks[0].x1 = 150; item.blocks[0].y1 = 45;
+    delete item.blocks[0].tx0; delete item.blocks[0].ty0; delete item.blocks[0].tx1; delete item.blocks[0].ty1;
+    item.blocks[1].x0 = 30; item.blocks[1].y0 = 60; item.blocks[1].x1 = 200; item.blocks[1].y1 = 110;
+    delete item.blocks[1].tx0; delete item.blocks[1].ty0; delete item.blocks[1].tx1; delete item.blocks[1].ty1;
+    state.editorScale = 1; renderEditorBoxes();
+  })()`, context);
+
   $('editorSelectAll').click();
   check('select-all selects every text box and sidebar card', $('editorBoxes').querySelectorAll('.editor-box.selected').length === 2 && $('blockList').querySelectorAll('.block-card.selected').length === 2 && $('editorSelectionStatus').textContent.includes('۲'));
   let alignedBefore = allGeometry();
@@ -5109,6 +5204,59 @@ function check(name, condition) {
     v452OcrReview.prompt.includes('متن OCR قبلی') && v452OcrReview.prompt.includes('متن OCR تازه')
       && v452OcrReview.prompt.includes('ترجمهٔ قبلی') && v452OcrReview.text === 'متن OCR قبلی'
       && v452OcrReview.tr === 'ترجمهٔ قبلی' && v452OcrReview.saves === 1, JSON.stringify(v452OcrReview));
+
+  // Accepting every fresh result used to leave restoreIds empty, so the write
+  // was skipped entirely and the old text came back on the next load.
+  const acceptedOnlyTranslation = await vm.runInContext(`
+    (async () => {
+      const savedProject = state.project;
+      const originalConfirm = appConfirm, originalSave = saveProject, originalGrid = renderGrid, originalRender = renderImagesText;
+      let saves = 0;
+      try {
+        state.project = {id:'accept-all-ui', images:[
+          {id:'page-a', name:'صفحهٔ اول', blocks:[{id:1, text:'source A', tr:'ترجمهٔ قدیمی A', richHtml:''}]},
+          {id:'page-b', name:'صفحهٔ دوم', blocks:[{id:1, text:'source B', tr:'ترجمهٔ قدیمی B', richHtml:''}]},
+        ]};
+        appConfirm = async () => true;
+        saveProject = async () => { saves += 1; return {}; };
+        renderGrid = () => {}; renderImagesText = async () => {};
+        const snapshot = captureTranslationReviewSnapshot(['page-a', 'page-b']);
+        state.project.images[0].blocks[0].tr = 'ترجمهٔ تازه A';
+        state.project.images[1].blocks[0].tr = 'ترجمهٔ تازه B';
+        await reviewTranslationReplacements(snapshot);
+        return {saves, first:state.project.images[0].blocks[0].tr, second:state.project.images[1].blocks[0].tr};
+      } finally {
+        state.project = savedProject; appConfirm = originalConfirm; saveProject = originalSave;
+        renderGrid = originalGrid; renderImagesText = originalRender;
+      }
+    })()
+  `, context);
+  check('accepting every fresh translation still writes the project, so the new text survives a reload',
+    acceptedOnlyTranslation.saves === 1 && acceptedOnlyTranslation.first === 'ترجمهٔ تازه A'
+      && acceptedOnlyTranslation.second === 'ترجمهٔ تازه B', JSON.stringify(acceptedOnlyTranslation));
+
+  const acceptedOnlyOcr = await vm.runInContext(`
+    (async () => {
+      const savedProject = state.project;
+      const originalConfirm = appConfirm, originalSave = saveProject, originalGrid = renderGrid, originalRender = renderImagesText;
+      let saves = 0;
+      try {
+        state.project = {id:'ocr-accept-all', images:[{id:'page-ocr', name:'صفحهٔ OCR', pageMode:'comic', ocrCompleted:true,
+          blocks:[{id:1, text:'متن OCR قبلی', tr:'ترجمهٔ قبلی'}]}]};
+        const snapshot = captureOcrReviewSnapshot(['page-ocr']);
+        state.project.images[0].blocks = [{id:2, text:'متن OCR تازه', tr:''}];
+        appConfirm = async () => true;
+        saveProject = async () => { saves += 1; return {}; }; renderGrid = () => {}; renderImagesText = async () => {};
+        await reviewOcrReplacements(snapshot, ['page-ocr']);
+        return {saves, text:state.project.images[0].blocks[0].text};
+      } finally {
+        state.project = savedProject; appConfirm = originalConfirm; saveProject = originalSave;
+        renderGrid = originalGrid; renderImagesText = originalRender;
+      }
+    })()
+  `, context);
+  check('accepting the fresh OCR result still writes the project instead of dropping the new text',
+    acceptedOnlyOcr.saves === 1 && acceptedOnlyOcr.text === 'متن OCR تازه', JSON.stringify(acceptedOnlyOcr));
 
   // v4.85: a page whose visible lines were not all read must not be counted as a
   // 4.87 — the page strip is a find bar, not a permanent toolbar: it stays

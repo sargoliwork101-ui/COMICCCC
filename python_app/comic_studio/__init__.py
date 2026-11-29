@@ -1,5 +1,5 @@
 """HaSaYa Studio — local file-based OCR and translation."""
 
 APP_NAME = "HaSaYa Studio"
-APP_VERSION = "4.90"
-__version__ = "4.9.0"
+APP_VERSION = "4.91"
+__version__ = "4.9.1"

@@ -131,8 +131,11 @@ def test_python_version_matches_the_public_app_version():
     """
     from comic_studio import APP_VERSION, __version__
 
-    # APP_VERSION "4.90" <-> __version__ "4.9.0": compare major/minor only.
-    major, minor = (int(part) for part in __version__.split(".")[:2])
-    assert f"{major}.{minor}0" == APP_VERSION, (
+    # APP_VERSION "4.91" <-> __version__ "4.9.1": the public string is
+    # "<major>.<minor><patch>", so 4.9.1 -> "4.91" and 4.10.1 -> "4.101".
+    # Building it as f"{major}.{minor}0" only worked while minor was a single
+    # digit and silently broke the moment the version crossed 4.9.
+    major, minor, patch = (int(part) for part in __version__.split(".")[:3])
+    assert f"{major}.{minor}{patch}" == APP_VERSION, (
         f"__version__ {__version__!r} does not match APP_VERSION {APP_VERSION!r}"
     )
