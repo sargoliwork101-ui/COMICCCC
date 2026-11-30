@@ -6151,7 +6151,7 @@ async function openEditor(imageId) {
   };
   await ensureWatermarkLogosReady(item.watermark);
   if (loadSeq !== editorLoadSeq) return;
-  $('editorStage').classList.remove('panning'); syncEditorApprovalHeader(item); syncEditorClipboardButtons(); $('blockList').textContent = ''; showDialog('editorDialog');
+  $('editorStage').classList.remove('panning'); syncEditorApprovalHeader(item); syncEditorClipboardButtons(); $('blockList').textContent = ''; showDialog('editorDialog'); applyEditorIconToolbar();
   let bitmap;
   try {
     const response = await fetch(imageUrl(item));
@@ -6579,6 +6579,63 @@ function nudgeSelectedEditorBlocks(event) {
   scheduleSave();
   return true;
 }
+// Collapse the editor's box toolbar to icons. Every button already ships an
+// inline SVG plus a text label, so switching to icons keeps the whole feature
+// set while shrinking four rows of text into one compact strip. The label is
+// moved to title/data-tooltip and to aria-label, so hovering still explains the
+// button and a screen reader still reads it — nothing becomes icon-only in the
+// accessibility tree.
+const EDITOR_ICON_TOOLBAR_KEY = 'hasaya.editorIconToolbar';
+function editorToolbarPrefersIcons() {
+  try {
+    const stored = localStorage.getItem(EDITOR_ICON_TOOLBAR_KEY);
+    if (stored === null) return true;              // icons are the default now
+    return stored !== 'false';
+  } catch { return true; }
+}
+function applyEditorIconToolbar(root = document) {
+  const icons = editorToolbarPrefersIcons();
+  // The rows that contain the groups also need the flag: that is what lets CSS
+  // drop the full-width break and keep everything on one line.
+  const rows = root.querySelectorAll('#inlineEditor .inline-box-ops-row, #inlineEditor .inline-editor-workbench');
+  for (const row of rows) row.classList.toggle('editor-icon-only', icons);
+  const groups = root.querySelectorAll('#inlineEditor .editor-multi-tools, #inlineEditor .inline-tool-group');
+  for (const group of groups) {
+    group.classList.toggle('editor-icon-only', icons);
+    for (const btn of group.querySelectorAll('button')) {
+      const label = [...btn.children].find((child) => child.tagName === 'SPAN' && !child.classList.contains('btn-label'));
+      const text = String(label?.textContent || '').trim();
+      if (text) {
+        // Keep the existing title as the source of truth for the tooltip; the
+        // short label goes to aria-label so it stays a concise accessible name.
+        if (!btn.dataset.tooltip) btn.dataset.tooltip = btn.getAttribute('title') || text;
+        if (!btn.getAttribute('aria-label')) btn.setAttribute('aria-label', text);
+        else btn.setAttribute('aria-label', `${text} — ${btn.dataset.tooltip}`);
+        if (label) label.classList.add('btn-label-hidden');
+      } else {
+        const existing = btn.getAttribute('title');
+        if (existing && !btn.dataset.tooltip) btn.dataset.tooltip = existing;
+      }
+    }
+  }
+}
+function setEditorIconToolbar(enabled) {
+  try { localStorage.setItem(EDITOR_ICON_TOOLBAR_KEY, enabled ? 'true' : 'false'); } catch { /* private mode */ }
+  applyEditorIconToolbar();
+  const toggle = $('editorToolbarStyle');
+  if (toggle) {
+    toggle.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+    toggle.classList.toggle('is-active', enabled);
+    // The button only ever shows its icon, so the wording lives in the tooltip
+    // and the accessible name rather than in visible text.
+    const wording = enabled ? 'نمایش برچسب‌ها به‌جای آیکون‌ها' : 'نمایش فقط آیکون‌ها';
+    toggle.setAttribute('aria-label', wording);
+    toggle.title = wording;
+    const label = toggle.querySelector('.btn-label');
+    if (label) label.textContent = enabled ? 'برچسب‌ها' : 'آیکون‌ها';
+  }
+}
+
 function resolveToolbarTargetBlocks({ autoSelectFirst = true } = {}) {
   if (inlineDraft?.block) return [inlineDraft.block];
   const selected = selectedEditorBlocks();
@@ -8438,7 +8495,7 @@ function renderEditorBoxes() {
 // While a box is dragged or resized, snap its edges/centres to the other boxes
 // and to the page edges, and draw a line at every match. Everything is measured
 // in image pixels and multiplied by the current editor scale for the overlay.
-const EDITOR_GUIDE_SNAP_PX = 4;        // how close (in screen px) counts as aligned
+const EDITOR_GUIDE_SNAP_PX = 6;        // how close (in screen px) counts as aligned
 const EDITOR_GUIDE_MIN_PX = 0.5;
 
 function editorGuideLayer() {
@@ -8463,54 +8520,95 @@ function clearEditorGuides() {
 // Build the list of lines a moving box can align to: every other visible box
 // contributes its two edges and its centre, and the page contributes its own.
 function editorGuideTargets(item, ignoreIds) {
-  const vertical = new Map();   // x -> [{y0, y1}]
-  const horizontal = new Map(); // y -> [{x0, x1}]
-  const addV = (x, y0, y1) => {
-    const key = Math.round(x * 2) / 2;
-    if (!vertical.has(key)) vertical.set(key, []);
-    vertical.get(key).push({ y0, y1 });
-  };
-  const addH = (y, x0, x1) => {
-    const key = Math.round(y * 2) / 2;
-    if (!horizontal.has(key)) horizontal.set(key, []);
-    horizontal.get(key).push({ x0, x1 });
-  };
+  const vertical = [];   // { line, kind, boxId, spans:[{y0,y1}] }
+  const horizontal = []; // { line, kind, boxId, spans:[{x0,x1}] }
+  const addV = (line, kind, boxId, y0, y1) => vertical.push({ line, kind, boxId, spans: [{ y0, y1 }] });
+  const addH = (line, kind, boxId, x0, x1) => horizontal.push({ line, kind, boxId, spans: [{ x0, x1 }] });
   const W = Number(item.width) || 0;
   const H = Number(item.height) || 0;
-  addV(0, 0, H); addV(W, 0, H); addV(W / 2, 0, H);
-  addH(0, 0, W); addH(H, 0, W); addH(H / 2, 0, W);
+  // Page edges and the page centre lines are always available.
+  addV(0, 'edge', 'page', 0, H); addV(W, 'edge', 'page', 0, H); addV(W / 2, 'center', 'page', 0, H);
+  addH(0, 'edge', 'page', 0, W); addH(H, 'edge', 'page', 0, W); addH(H / 2, 'center', 'page', 0, W);
   for (const other of item.blocks || []) {
     if (other.enabled === false) continue;
     if (ignoreIds.has(String(other.id))) continue;
     const b = boxOf(other);
     if (!(b.x1 > b.x0) || !(b.y1 > b.y0)) continue;
-    addV(b.x0, b.y0, b.y1); addV(b.x1, b.y0, b.y1); addV((b.x0 + b.x1) / 2, b.y0, b.y1);
-    addH(b.y0, b.x0, b.x1); addH(b.y1, b.x0, b.x1); addH((b.y0 + b.y1) / 2, b.x0, b.x1);
+    const id = String(other.id);
+    addV(b.x0, 'edge', id, b.y0, b.y1); addV(b.x1, 'edge', id, b.y0, b.y1); addV((b.x0 + b.x1) / 2, 'center', id, b.y0, b.y1);
+    addH(b.y0, 'edge', id, b.x0, b.x1); addH(b.y1, 'edge', id, b.x0, b.x1); addH((b.y0 + b.y1) / 2, 'center', id, b.x0, b.x1);
   }
   return { vertical, horizontal };
 }
 
-// Pick the closest candidate within the snap threshold. Returns null when the
-// box is not close enough to anything on that axis.
-function nearestGuide(candidates, values, tolerance) {
-  let best = null;
-  for (const [line, spans] of candidates) {
+// Collect every candidate within the snap threshold for one axis, best first.
+// Ranking deliberately prefers the *closest box* over the closest line: when a
+// near neighbour and a far page edge both happen to be within a few pixels, the
+// box the user is dragging next to is the alignment they meant. The gap between
+// the dragged box and the candidate's owning box decides that; the line
+// distance breaks ties. Returns up to `limit` hits so several genuine
+// alignments can all be drawn at once.
+function resolveGuides(candidates, values, tolerance, draggedBox, limit = 3) {
+  if (!candidates.length || !values.length) return [];
+  const hits = [];
+  const seen = new Set();
+  for (const candidate of candidates) {
+    const gap = candidate.boxId === 'page'
+      ? pageGap(draggedBox)
+      : candidateBoxGap(candidate, draggedBox);
     for (const value of values) {
-      const delta = line - value;
-      if (Math.abs(delta) > tolerance) continue;
-      if (!best || Math.abs(delta) < Math.abs(best.delta)) best = { line, delta, spans };
+      const delta = candidate.line - value.value;
+      const distance = Math.abs(delta);
+      if (distance > tolerance) continue;
+      const key = `${candidate.kind}:${candidate.boxId}:${candidate.line.toFixed(2)}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      hits.push({ ...candidate, delta, distance, gap, edgeKey: value.key });
     }
   }
-  return best;
+  hits.sort((a, b) => {
+    if (a.gap !== b.gap) return a.gap - b.gap;
+    if (a.distance !== b.distance) return a.distance - b.distance;
+    return a.kind === 'edge' ? -1 : 1; // prefer hard edges over centre lines
+  });
+  return hits.slice(0, limit);
 }
 
-function paintEditorGuide(axis, position, cross, kind) {
+// Shortest distance between the dragged box and the page edge it would align
+// to, so page guides only win when nothing else is nearby.
+function pageGap(box) {
+  if (!box) return Infinity;
+  return Math.min(box.x0, box.y0);
+}
+
+// Shortest distance between the dragged box and the box that owns a candidate
+// line. Two boxes sitting side by side score low; a box across the page scores
+// high and only wins when nothing closer is within the threshold.
+function candidateBoxGap(candidate, draggedBox) {
+  if (!draggedBox || !candidate.spans?.length) return Infinity;
+  const span = candidate.spans[0];
+  if (candidate.kind === 'edge' || candidate.kind === 'center') {
+    // Vertical line -> measure horizontal distance between the two boxes.
+    if (span.y0 !== undefined) {
+      const dx = Math.max(0, candidate.line - draggedBox.x1, draggedBox.x0 - candidate.line);
+      const dy = Math.max(0, span.y0 - draggedBox.y1, draggedBox.y0 - span.y1);
+      return Math.hypot(dx, dy);
+    }
+    const dy = Math.max(0, candidate.line - draggedBox.y1, draggedBox.y0 - candidate.line);
+    const dx = Math.max(0, span.x0 - draggedBox.x1, draggedBox.x0 - span.x1);
+    return Math.hypot(dx, dy);
+  }
+  return Infinity;
+}
+
+function paintEditorGuide(axis, position, cross, kind = 'align', lineKind = 'edge') {
   const layer = editorGuideLayer();
   if (!layer) return;
   const scale = state.editorScale || 1;
   const line = document.createElement('div');
   line.className = kind === 'size' ? 'size-guide is-on' : 'align-guide is-on';
   line.dataset.axis = axis;
+  if (kind !== 'size') line.dataset.kind = lineKind;
   if (axis === 'x') {
     line.style.left = `${position * scale}px`;
     if (cross) {
@@ -8543,71 +8641,113 @@ function extentOf(spans, fallback0, fallback1) {
 // only offer the edge the user is actually dragging.
 function snapEditorBox(box, item, ignoreIds, edges, moveWholeBox = false) {
   const scale = state.editorScale || 1;
-  const tolerance = EDITOR_GUIDE_SNAP_PX / scale;
+  // The threshold is expressed in *screen* pixels, so the feel is identical at
+  // every zoom level: 6px on screen, never more than 12 image px.
+  const tolerance = Math.min(12, EDITOR_GUIDE_SNAP_PX / scale);
   const targets = editorGuideTargets(item, ignoreIds);
   const result = { box: { ...box }, guides: [] };
   const wantX = edges.x || [];
   const wantY = edges.y || [];
-  const xValues = [];
-  if (wantX.includes('start')) xValues.push({ key: 'start', value: result.box.x0 });
-  if (wantX.includes('center')) xValues.push({ key: 'center', value: (result.box.x0 + result.box.x1) / 2 });
-  if (wantX.includes('end')) xValues.push({ key: 'end', value: result.box.x1 });
-  const yValues = [];
-  if (wantY.includes('start')) yValues.push({ key: 'start', value: result.box.y0 });
-  if (wantY.includes('center')) yValues.push({ key: 'center', value: (result.box.y0 + result.box.y1) / 2 });
-  if (wantY.includes('end')) yValues.push({ key: 'end', value: result.box.y1 });
 
-  const applyAxis = (hit, values, keys, box, axis) => {
-    if (!hit) return;
-    const matched = values
-      .map((value, index) => ({ key: keys[index], delta: Math.abs(hit.line - value) }))
-      .filter((entry) => entry.delta <= tolerance)
-      .sort((a, b) => a.delta - b.delta)[0];
-    if (!matched) return;
-    const shift = hit.delta;
+  const axisValues = (want, current) => {
+    const list = [];
+    if (want.includes('start')) list.push({ key: 'start', value: current.x0 ?? current.y0 });
+    if (want.includes('center')) list.push({ key: 'center', value: current.center });
+    if (want.includes('end')) list.push({ key: 'end', value: current.x1 ?? current.y1 });
+    return list;
+  };
+
+  const applyAxis = (hits, keys, axis, box) => {
+    if (!hits.length) return;
+    const best = hits[0];
+    const shift = best.delta;
+    const matchedKey = best.edgeKey;
     // A move translates the whole box, so any matching edge shifts both sides.
     // A resize must only move the edge under the pointer and leave the rest.
     if (moveWholeBox) {
-      box.x0 += shift; box.x1 += shift;
+      if (axis === 'x') { box.x0 += shift; box.x1 += shift; }
+      else { box.y0 += shift; box.y1 += shift; }
     } else if (axis === 'x') {
-      if (matched.key === 'start') box.x0 += shift;
-      else if (matched.key === 'end') box.x1 += shift;
-      // Centre is not offered during a resize, so it cannot land here.
+      if (matchedKey === 'start') box.x0 += shift;
+      else if (matchedKey === 'end') box.x1 += shift;
+      else if (matchedKey === 'center') { const half = (box.x1 - box.x0) / 2; const c = (box.x0 + box.x1) / 2 + shift; box.x0 = c - half; box.x1 = c + half; }
+    } else {
+      if (matchedKey === 'start') box.y0 += shift;
+      else if (matchedKey === 'end') box.y1 += shift;
+      else if (matchedKey === 'center') { const half = (box.y1 - box.y0) / 2; const c = (box.y0 + box.y1) / 2 + shift; box.y0 = c - half; box.y1 = c + half; }
     }
-    result.guides.push({ axis, position: hit.line, cross: hit.cross });
+    // Draw every genuine alignment, not just the one we snapped to, so the page
+    // visually confirms "these three boxes really do share this edge".
+    for (const hit of hits) {
+      const cross = axis === 'x'
+        ? extentOf(hit.spans.map((span) => ({ y0: span.y0, y1: span.y1 })), 0, item.height || 0)
+        : extentOf(hit.spans.map((span) => ({ x0: span.x0, x1: span.x1 })), 0, item.width || 0);
+      result.guides.push({ axis, position: hit.line, cross, kind: hit.kind, boxId: hit.boxId });
+    }
   };
 
-  const xHit = nearestGuide(targets.vertical, xValues.map((entry) => entry.value), tolerance);
+  const dragged = { ...result.box };
+  const xVals = [];
+  if (wantX.includes('start')) xVals.push({ key: 'start', value: dragged.x0 });
+  if (wantX.includes('center')) xVals.push({ key: 'center', value: (dragged.x0 + dragged.x1) / 2 });
+  if (wantX.includes('end')) xVals.push({ key: 'end', value: dragged.x1 });
+  const xHits = dropRedundantCentre(resolveGuides(targets.vertical, xVals, tolerance, dragged));
+  applyAxis(xHits, xVals.map((entry) => entry.key), 'x', result.box);
 
-  if (xHit) {
-    xHit.cross = extentOf(xHit.spans.map((span) => ({ y0: span.y0, y1: span.y1 })), 0, item.height || 0);
-    applyAxis(xHit, xValues.map((entry) => entry.value), xValues.map((entry) => entry.key), result.box, 'x');
-  }
   // Recompute the vertical candidates only if the horizontal snap moved them.
   const yAfter = [];
   if (wantY.includes('start')) yAfter.push({ key: 'start', value: result.box.y0 });
   if (wantY.includes('center')) yAfter.push({ key: 'center', value: (result.box.y0 + result.box.y1) / 2 });
   if (wantY.includes('end')) yAfter.push({ key: 'end', value: result.box.y1 });
-  const yHitAfter = nearestGuide(targets.horizontal, yAfter.map((entry) => entry.value), tolerance);
-  if (yHitAfter) {
-    yHitAfter.cross = extentOf(yHitAfter.spans.map((span) => ({ x0: span.x0, x1: span.x1 })), 0, item.width || 0);
-    applyAxis(yHitAfter, yAfter.map((entry) => entry.value), yAfter.map((entry) => entry.key), result.box, 'y');
-  }
+  const yHits = dropRedundantCentre(resolveGuides(targets.horizontal, yAfter, tolerance, result.box));
+  applyAxis(yHits, yAfter.map((entry) => entry.key), 'y', result.box);
+
   return result;
+}
+
+// A centre line that lands within a pixel or two of an edge line is just noise:
+// the user already sees the edge lock, and the dashed line on top of a solid one
+// reads as a glitch rather than as information. Keep the edge, drop the centre.
+function dropRedundantCentre(hits) {
+  if (hits.length < 2) return hits;
+  const edgeLines = hits.filter((hit) => hit.kind === 'edge').map((hit) => hit.line);
+  return hits.filter((hit) => hit.kind !== 'center'
+    || !edgeLines.some((line) => Math.abs(line - hit.line) <= 1.5));
 }
 
 // Size read-out: while resizing, show the live width/height against the
 // matching dimension of every other box, which is what makes "same size as
 // that one" possible without eyeballing it.
+// Live size read-out while resizing. Two things help the user here:
+//   1) the current width x height in plain numbers next to the box, and
+//   2) an amber guide when the new size matches another box, which is what
+//      makes "make this one exactly as wide as that one" possible by eye.
 function showEditorSizeGuides(box, item, ignoreIds) {
   const scale = state.editorScale || 1;
-  const tolerance = EDITOR_GUIDE_SNAP_PX / scale;
-  const w = box.x1 - box.x0; const h = box.y1 - box.y0;
-  const others = (item.blocks || []).filter((other) => other.enabled !== false && !ignoreIds.has(String(other.id))).map(boxOf);
-  const nearW = others.find((other) => Math.abs((other.x1 - other.x0) - w) <= tolerance);
-  const nearH = others.find((other) => Math.abs((other.y1 - other.y0) - h) <= tolerance);
-  if (nearW) paintEditorGuide('y', box.y1 + 3 / scale, [nearW.x0, nearW.x1], 'size');
-  if (nearH) paintEditorGuide('x', box.x1 + 3 / scale, [nearH.y0, nearH.y1], 'size');
+  const tolerance = Math.min(12, EDITOR_GUIDE_SNAP_PX / scale);
+  const w = Math.round(box.x1 - box.x0);
+  const h = Math.round(box.y1 - box.y0);
+  const layer = editorGuideLayer();
+  if (!layer) return;
+  const others = (item.blocks || [])
+    .filter((other) => other.enabled !== false && !ignoreIds.has(String(other.id)))
+    .map(boxOf);
+  let matchedW = null; let matchedH = null;
+  for (const other of others) {
+    const ow = other.x1 - other.x0; const oh = other.y1 - other.y0;
+    if (!matchedW && Math.abs(ow - w) <= Math.max(1, tolerance / 2)) matchedW = { other, ow };
+    if (!matchedH && Math.abs(oh - h) <= Math.max(1, tolerance / 2)) matchedH = { other, oh };
+  }
+  if (matchedW) paintEditorGuide('y', box.y1 + 4 / scale, [box.x0, box.x1], 'size');
+  if (matchedH) paintEditorGuide('x', box.x1 + 4 / scale, [box.y0, box.y1], 'size');
+  const readout = document.createElement('div');
+  readout.className = `guide-readout${matchedW || matchedH ? ' is-matched' : ''}`;
+  readout.textContent = matchedW
+    ? `${w} × ${h}  = ${Math.round(matchedW.ow)}`
+    : matchedH ? `${w} × ${h}  = ${Math.round(matchedH.oh)}` : `${w} × ${h}`;
+  readout.style.left = `${(box.x1 + 6) * scale}px`;
+  readout.style.top = `${(box.y1 + 6) * scale}px`;
+  layer.appendChild(readout);
 }
 
 function startBoxDrag(event, block, el) {
@@ -8701,7 +8841,7 @@ function startBoxDrag(event, block, el) {
         groupDx = Math.max(minDx, Math.min(maxDx, snapped.box.x0 - lead.x0));
         groupDy = Math.max(minDy, Math.min(maxDy, snapped.box.y0 - lead.y0));
         clearEditorGuides();
-        for (const guide of snapped.guides) paintEditorGuide(guide.axis, guide.position, guide.cross);
+        for (const guide of snapped.guides) paintEditorGuide(guide.axis, guide.position, guide.cross, 'align', guide.kind);
       } else {
         clearEditorGuides();
       }
@@ -8734,7 +8874,7 @@ function startBoxDrag(event, block, el) {
         y0 = Math.min(item.height, Math.max(0, snapped.box.y0));
         y1 = Math.min(item.height, Math.max(0, snapped.box.y1));
         clearEditorGuides();
-        for (const guide of snapped.guides) paintEditorGuide(guide.axis, guide.position, guide.cross);
+        for (const guide of snapped.guides) paintEditorGuide(guide.axis, guide.position, guide.cross, 'align', guide.kind);
         showEditorSizeGuides({ x0, y0, x1, y1 }, item, new Set([String(block.id)]));
       } else {
         clearEditorGuides();
@@ -10672,6 +10812,7 @@ function bindEvents() {
   $('editorAddFaText')?.addEventListener('click', () => addManualEditorBlock('fa'));
   $('editorAddEnText')?.addEventListener('click', () => addManualEditorBlock('en'));
   $('editorTranslateBlock')?.addEventListener('click', () => translateSelectedEditorBlock());
+  $('editorToolbarStyle')?.addEventListener('click', () => setEditorIconToolbar(!editorToolbarPrefersIcons()));
   $('editorCopyBlock')?.addEventListener('click', () => copyEditorBlocks());
   $('editorPasteBlock')?.addEventListener('click', () => pasteCopiedEditorBlocks());
   $('editorDuplicateBlock')?.addEventListener('click', () => duplicateEditorBlocks());

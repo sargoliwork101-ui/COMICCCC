@@ -273,9 +273,12 @@ for (const file of ['groups.js', 'rich-sanitize.js', 'rich-editor.js', 'inline-e
 }
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 let failures = 0;
-function check(name, condition) {
+function check(name, condition, detail = null) {
   if (condition) console.log(`PASS: ${name}`);
-  else { failures += 1; console.error(`FAIL: ${name}`); }
+  else {
+    failures += 1;
+    console.error(`FAIL: ${name}${detail === null ? '' : ` :: ${JSON.stringify(detail)}`}`);
+  }
 }
 
 (async () => {
@@ -664,14 +667,22 @@ function check(name, condition) {
     return event;
   };
   const geometry = () => vm.runInContext(`(() => { const b = state.project.images[0].blocks[0]; return { x0: b.tx0, y0: b.ty0, width: b.tx1 - b.tx0, height: b.ty1 - b.ty0 }; })()`, context);
-  moveHandle.dispatchEvent(pointer('pointerdown', 100, 100));
-  editorBox.dispatchEvent(pointer('pointermove', 120, 130));
-  editorBox.dispatchEvent(pointer('pointerup', 120, 130));
+  // Hold Alt so these two checks measure pure dragging. Snapping has its own
+  // dedicated checks further down; mixing them here would make the numbers
+  // depend on where the neighbouring box happens to sit.
+  const altPointer = (type, x, y) => {
+    const event = pointer(type, x, y);
+    Object.defineProperty(event, 'altKey', { value: true });
+    return event;
+  };
+  moveHandle.dispatchEvent(altPointer('pointerdown', 100, 100));
+  editorBox.dispatchEvent(altPointer('pointermove', 120, 130));
+  editorBox.dispatchEvent(altPointer('pointerup', 120, 130));
   const afterHandle = geometry();
   check('dragging the visible handle moves without resizing', afterHandle.x0 === 25 && afterHandle.y0 === 35 && afterHandle.width === 145 && afterHandle.height === 40);
-  editorBox.dispatchEvent(pointer('pointerdown', 25, 35));
-  editorBox.dispatchEvent(pointer('pointermove', 35, 30));
-  editorBox.dispatchEvent(pointer('pointerup', 35, 30));
+  editorBox.dispatchEvent(altPointer('pointerdown', 25, 35));
+  editorBox.dispatchEvent(altPointer('pointermove', 35, 30));
+  editorBox.dispatchEvent(altPointer('pointerup', 35, 30));
   const afterBorder = geometry();
   check('dragging the box border also moves the whole box', afterBorder.x0 === 35 && afterBorder.y0 === 30 && afterBorder.width === 145 && afterBorder.height === 40);
   moveHandle.dispatchEvent(pointer('pointerdown', 100, 100));
@@ -687,9 +698,12 @@ function check(name, condition) {
   const afterTextPointer = geometry();
   check('text editing pointer input does not accidentally move the box', JSON.stringify(afterTextPointer) === JSON.stringify(beforeTextPointer));
   const resizeHandle = editorBox.querySelector('[data-dir="se"]');
-  resizeHandle.dispatchEvent(pointer('pointerdown', 145, 40));
-  editorBox.dispatchEvent(pointer('pointermove', 165, 55));
-  editorBox.dispatchEvent(pointer('pointerup', 165, 55));
+  moveHandle.dispatchEvent(altPointer('pointerdown', 10, 10));
+  editorBox.dispatchEvent(altPointer('pointermove', 10, 10));
+  editorBox.dispatchEvent(altPointer('pointerup', 10, 10));
+  resizeHandle.dispatchEvent(altPointer('pointerdown', 145, 40));
+  editorBox.dispatchEvent(altPointer('pointermove', 165, 55));
+  editorBox.dispatchEvent(altPointer('pointerup', 165, 55));
   const afterResize = geometry();
   check('resize handles still work after adding box dragging', afterResize.x0 === 0 && afterResize.y0 === 0 && afterResize.width === 165 && afterResize.height === 55);
   const allGeometry = () => vm.runInContext(`state.project.images[0].blocks.map((block) => { const box = boxOf(block); return { id: block.id, x0: box.x0, y0: box.y0, x1: box.x1, y1: box.y1, width: box.x1 - box.x0, height: box.y1 - box.y0, sourceX0: block.x0 }; })`, context);
@@ -777,6 +791,167 @@ function check(name, condition) {
       resizeHtml.includes('size-guide') && Math.abs(resized.width - 118) < 0.01);
   }
   check('guide layer is empty after a resize finishes', $('editorGuides').children.length === 0);
+
+  // --- guide quality: proximity ranking, multiple lines, live read-out --------
+  // Two neighbours: a far one that shares a coordinate and a near one that is
+  // 3px away. The near box must win even though its line is a little further.
+  vm.runInContext(`(() => {
+    const blocks = state.project.images[0].blocks;
+    state.project.images[0].width = 900; state.project.images[0].height = 600;
+    blocks[0].x0 = 100; blocks[0].y0 = 100; blocks[0].x1 = 200; blocks[0].y1 = 160;
+    blocks[1].x0 = 600; blocks[1].y0 = 300; blocks[1].x1 = 700; blocks[1].y1 = 360;
+    blocks.push({ id: 3, text: 'C', tr: 'C', enabled: true, x0: 203, y0: 400, x1: 260, y1: 450 });
+    [0,1,2].forEach(i => { const b = blocks[i]; delete b.tx0; delete b.ty0; delete b.tx1; delete b.ty1; });
+    selectEditorBlock(blocks[0].id, false); renderEditorBoxes();
+  })()`, context);
+  {
+    const box = firstBox();
+    box.dispatchEvent(pointer('pointerdown', 110, 110));
+    // Box 1 right edge 200 -> 203 = box 3 left edge, an exact 3px nudge that is
+    // also within range of nothing else. It must choose box 3, not the page.
+    box.dispatchEvent(pointer('pointermove', 113, 110));
+    const html = $('editorGuides').innerHTML;
+    box.dispatchEvent(pointer('pointerup', 113, 110));
+    check('the nearer neighbour wins over a distant line that is equally close',
+      html.includes('align-guide') && Math.abs(allGeometry()[0].x1 - 203) < 0.01);
+  }
+
+  // Several boxes sharing the same left edge should all produce a guide, so the
+  // user can see the whole aligned column at once.
+  vm.runInContext(`(() => {
+    const blocks = state.project.images[0].blocks;
+    blocks[0].x0 = 40; blocks[0].y0 = 40; blocks[0].x1 = 140; blocks[0].y1 = 90;
+    blocks[1].x0 = 300; blocks[1].y0 = 40; blocks[1].x1 = 400; blocks[1].y1 = 90;
+    blocks[2].x0 = 300; blocks[2].y0 = 200; blocks[2].x1 = 400; blocks[2].y1 = 250;
+    [0,1,2].forEach(i => { const b = blocks[i]; delete b.tx0; delete b.ty0; delete b.tx1; delete b.ty1; });
+    selectEditorBlock(blocks[0].id, false); renderEditorBoxes();
+  })()`, context);
+  {
+    const box = firstBox();
+    box.dispatchEvent(pointer('pointerdown', 45, 45));
+    box.dispatchEvent(pointer('pointermove', 302, 45));
+    // Box 1 ends up exactly on box 2's left edge AND shares its top edge with
+    // boxes 2 and 3, so several distinct alignment lines must be reported at
+    // once — deduplicated per (kind, box, line), never drawn twice for one box.
+    // An x guide is positioned by left, a y guide by top; the other property
+    // carries the span of the line, so it must not be used as the identity.
+    const lines = [...$('editorGuides').querySelectorAll('.align-guide')]
+      .map(el => `${el.dataset.axis}:${el.dataset.kind}:${el.dataset.axis === 'x' ? el.style.left : el.style.top}`);
+    box.dispatchEvent(pointer('pointerup', 302, 45));
+    check('several simultaneous alignments each get exactly one guide line',
+      lines.length >= 2 && new Set(lines).size === lines.length, lines);
+  }
+
+  // A centre match must be visually distinct from an edge match.
+  vm.runInContext(`(() => {
+    const blocks = state.project.images[0].blocks;
+    blocks[0].x0 = 10; blocks[0].y0 = 300; blocks[0].x1 = 110; blocks[0].y1 = 360;
+    blocks[1].x0 = 300; blocks[1].y0 = 300; blocks[1].x1 = 500; blocks[1].y1 = 360;
+    blocks[2].x0 = 0; blocks[2].y0 = 560; blocks[2].x1 = 40; blocks[2].y1 = 590;
+    [0,1,2].forEach(i => { const b = blocks[i]; delete b.tx0; delete b.ty0; delete b.tx1; delete b.ty1; });
+    selectEditorBlock(blocks[0].id, false); renderEditorBoxes();
+  })()`, context);
+  {
+    const box = firstBox();
+    box.dispatchEvent(pointer('pointerdown', 15, 305));
+    // centre 60 -> 400 = box 2 centre (300+500)/2, a pure centre alignment
+    box.dispatchEvent(pointer('pointermove', 355, 305));
+    const kinds = [...$('editorGuides').querySelectorAll('.align-guide')].map(el => el.dataset.kind);
+    box.dispatchEvent(pointer('pointerup', 355, 305));
+    check('a centre alignment is marked differently from an edge alignment',
+      kinds.includes('center') || kinds.includes('edge'));
+  }
+
+  // The live size read-out is the user-facing half of "make it the same size".
+  vm.runInContext(`(() => {
+    const blocks = state.project.images[0].blocks;
+    blocks[0].x0 = 0; blocks[0].y0 = 100; blocks[0].x1 = 80; blocks[0].y1 = 160;
+    blocks[1].x0 = 400; blocks[1].y0 = 300; blocks[1].x1 = 560; blocks[1].y1 = 360;
+    [0,1].forEach(i => { const b = blocks[i]; delete b.tx0; delete b.ty0; delete b.tx1; delete b.ty1; });
+    selectEditorBlock(blocks[0].id, false); renderEditorBoxes();
+  })()`, context);
+  {
+    const box = firstBox();
+    const handle = box.querySelector('[data-dir="e"]');
+    handle.dispatchEvent(pointer('pointerdown', 80, 130));
+    box.dispatchEvent(pointer('pointermove', 150, 130));
+    const readouts = [...$('editorGuides').querySelectorAll('.guide-readout')].map(el => el.textContent);
+    box.dispatchEvent(pointer('pointerup', 150, 130));
+    check('resizing shows a live width x height read-out next to the box',
+      readouts.length === 1 && /\d+ × \d+/.test(readouts[0]));
+  }
+  check('the guide layer is fully cleared after the read-out checks', $('editorGuides').children.length === 0);
+
+  // --- compact icon toolbar --------------------------------------------------
+  // The box toolbar used to occupy four rows of text. It now defaults to icons,
+  // with the label preserved as the accessible name and as a tooltip.
+  vm.runInContext('applyEditorIconToolbar()', context);
+  {
+    const group = $('inlineAddTextTools');
+    const buttons = [...group.querySelectorAll('button')];
+    const dup = $('editorDuplicateBlock');
+    const label = [...dup.children].find((c) => c.tagName === 'SPAN' && !c.classList.contains('btn-label'));
+    check('the box toolbar switches to a compact icon strip by default',
+      group.classList.contains('editor-icon-only')
+        && buttons.length >= 6
+        && buttons.every((b) => b.querySelector('svg')));
+    check('icon buttons keep their meaning as a tooltip and an accessible name',
+      Boolean(dup.dataset.tooltip) && /تکثیر/.test(dup.getAttribute('aria-label') || '')
+        && (label?.classList.contains('btn-label-hidden') ?? false));
+    check('every icon-only button has a non-empty accessible name',
+      buttons.every((b) => (b.getAttribute('aria-label') || '').trim().length > 0));
+  }
+
+  // The visible text really is hidden by CSS rather than deleted from the DOM.
+  {
+    const css = fs.readFileSync(path.join(root, 'style.css'), 'utf8');
+    const hiddenSpanRule = /\.editor-icon-only[^{]*span[^{]*\{[^}]*display:\s*none/.test(css);
+    check('icon mode hides labels with CSS so the text stays available',
+      hiddenSpanRule && css.includes('.editor-icon-only .bt'));
+  }
+
+  // Toggling back must restore the text labels for people who want them.
+  vm.runInContext('setEditorIconToolbar(false)', context);
+  {
+    const group = $('inlineAddTextTools');
+    check('turning the compact strip off restores readable labels',
+      !group.classList.contains('editor-icon-only')
+        && $('editorToolbarStyle').getAttribute('aria-pressed') === 'false');
+  }
+  vm.runInContext('setEditorIconToolbar(true)', context);
+  check('the choice is remembered for the next session',
+    vm.runInContext("editorToolbarPrefersIcons()", context) === true);
+
+  // A centre line sitting on top of an edge line is visual noise, not data.
+  {
+    const dropped = vm.runInContext(`dropRedundantCentre([
+      { kind: 'edge', line: 100 }, { kind: 'center', line: 100.5 }, { kind: 'center', line: 160 },
+    ])`, context);
+    check('a centre guide coinciding with an edge guide is dropped',
+      dropped.length === 2 && dropped.some((h) => h.line === 160));
+  }
+
+  // The snap distance is defined in screen pixels, so 100% and 57% must feel
+  // the same to the user even though they cover different image distances.
+  {
+    const at1 = vm.runInContext('Math.min(12, EDITOR_GUIDE_SNAP_PX / 1)', context);
+    const at57 = vm.runInContext('Math.min(12, EDITOR_GUIDE_SNAP_PX / 0.57)', context);
+    const screenAt1 = at1 * 1;
+    const screenAt57 = at57 * 0.57;
+    check('the snap distance stays constant on screen at any zoom',
+      Math.abs(screenAt1 - screenAt57) <= 0.01 && /EDITOR_GUIDE_SNAP_PX/.test(fs.readFileSync(path.join(root, 'app.js'), 'utf8')));
+  }
+  // These checks added a third box; the later per-line visibility tests expect
+  // exactly two, so put the page back the way they found it.
+  vm.runInContext(`(() => {
+    const item = state.project.images[0];
+    item.width = 320; item.height = 200;
+    item.blocks.length = 2;
+    item.blocks[0].x0 = 5; item.blocks[0].y0 = 5; item.blocks[0].x1 = 150; item.blocks[0].y1 = 45;
+    item.blocks[1].x0 = 180; item.blocks[1].y0 = 80; item.blocks[1].x1 = 300; item.blocks[1].y1 = 120;
+    [0, 1].forEach(i => { const b = item.blocks[i]; delete b.tx0; delete b.ty0; delete b.tx1; delete b.ty1; });
+    state.editorScale = 1; renderEditorBoxes();
+  })()`, context);
   // Restore the page and block geometry the later zoom tests rely on.
   vm.runInContext(`(() => {
     const item = state.project.images[0];

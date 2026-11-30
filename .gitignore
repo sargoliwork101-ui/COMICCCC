@@ -31,3 +31,6 @@ seller_customers*.json
 .coverage
 .coverage.*
 htmlcov/
+
+# Arena preview screenshots (local only)
+.arena/
