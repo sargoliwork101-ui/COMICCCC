@@ -613,6 +613,19 @@ function check(name, condition, detail = null) {
   check('panels hug their content at the top',
     /\.rbn-panel\{[^}]*align-self\s*:\s*flex-start/.test(css));
   check('the band aligns panels to the top', /\.rbn-band\{[^}]*align-items\s*:\s*flex-start/.test(css));
+  // ROOT CAUSE guard: #inlineEditorField is .classic-content, hidden by
+  // display:none!important, so .inline-rich-slot was an empty box that still
+  // reserved min-height:36px — the empty strip under the ribbon.
+  check('the empty rich-editor slot no longer reserves height',
+    /#inlineEditor\.has-rbn \.inline-rich-slot\{[^}]*min-height\s*:\s*0!important/.test(css)
+    && /#inlineEditor\.has-rbn \.inline-rich-slot\{[^}]*height\s*:\s*0!important/.test(css));
+  check('the workbench row stops adding its own gap',
+    /#inlineEditor\.has-rbn \.inline-editor-workbench\{[^}]*gap\s*:\s*0!important/.test(css));
+  check('the collapse is scoped to the ribbon layout, not fullscreen',
+    /\.has-rbn/.test(css) && /#inlineEditor:not\(\.has-rbn\)/.test(css));
+  check('the rich editor field really is hidden in this layout',
+    /#inlineEditor \.classic-editor:not\(\.classic-fullscreen\)>\.classic-content[^{]*\{[^}]*display\s*:\s*none!important/.test(css));
+
   check('ribbon buttons share one compact size',
     /\.rbn \.bt[^{]*\{[^}]*height\s*:\s*26px/.test(css));
 
@@ -5769,6 +5782,23 @@ function check(name, condition, detail = null) {
         !!view.querySelector('#editorZoomLabel') && !!view.querySelector('#editorZoomLabel').textContent);
       vm.runInContext("selectEditorRibbonTab('home')", context);
     }
+
+    // the formatting panel is hidden while empty and shown once the rich editor
+    // fills it. Once the editor is live it is already filled, so accept either
+    // state and assert the invariant that ties the two together.
+    const fmtPanelHost = window.document.querySelector('[data-ribbon-format]');
+    check('the formatting panel exists and is tied to the rich editor',
+      Boolean(fmtPanelHost) && Boolean(fmtPanelHost.closest('.rbn-panel')));
+    check('an empty formatting panel is marked for hiding',
+      fmtPanelHost.children.length > 0 || fmtPanelHost.dataset.empty === '1',
+      'children=' + fmtPanelHost.children.length + ' empty=' + fmtPanelHost.dataset.empty);
+    check('a filled formatting panel is not marked empty',
+      fmtPanelHost.children.length === 0 || !fmtPanelHost.dataset.empty,
+      'children=' + fmtPanelHost.children.length + ' empty=' + fmtPanelHost.dataset.empty);
+
+    // the shell is flagged so CSS collapses the hidden rich-editor slot
+    check('the dialog shell is flagged has-rbn so the dead strip collapses',
+      $('inlineEditor').classList.contains('has-rbn'));
 
     // ---- office-style pin / collapse ----
     check('the ribbon has a pin and a collapse control',

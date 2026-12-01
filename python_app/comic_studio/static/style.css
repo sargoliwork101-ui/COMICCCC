@@ -52,9 +52,12 @@ body.light{color-scheme:light;--bg:#f3f4f8;--surface:#fff;--surface-2:#f0f1f6;--
 /* Groups inside a panel must contribute no chrome of their own: the borders,
    padding and min-height they carry in the flat layout would otherwise stack up
    and leave an empty strip under the ribbon. */
-.rbn .editor-multi-tools,.rbn .inline-tool-group{padding:0;border:0;background:transparent;
-  gap:2px;flex-wrap:wrap;align-items:center;box-shadow:none;
-  margin:0;min-height:0;min-width:0;border-radius:0}
+#inlineEditor .rbn .editor-multi-tools,#inlineEditor .rbn .inline-tool-group{padding:0;
+  border:0;background:transparent;gap:2px;flex-wrap:wrap;align-items:center;
+  box-shadow:none;margin:0;min-height:0;min-width:0;border-radius:0}
+/* the workbench row that holds the text field must not add its own 6px gap */
+#inlineEditor .inline-editor-workbench{gap:0}
+#inlineEditor .inline-editor-workbench:empty{display:none}
 .rbn .box-capsule-title{display:none}
 .rbn .inline-box-layout-tools{display:flex;gap:3px}
 .rbn .box-sub-group{border:0;background:transparent;padding:0;margin:0;gap:2px;min-height:0}
@@ -301,12 +304,34 @@ body.light{color-scheme:light;--bg:#f3f4f8;--surface:#fff;--surface-2:#f0f1f6;--
 dialog.editor-dialog:not([open]){display:none}
 dialog.editor-dialog[open]{display:flex;flex-direction:column;overflow:hidden}
 .editor-dialog>.dialog-head{flex:none}
-.editor-dialog>.inline-editor{position:relative;inset:auto;z-index:2;width:100%;max-height:none;overflow:visible;box-sizing:border-box;flex:none;display:flex;flex-direction:column;align-items:stretch;gap:6px;margin:0 0 10px;padding:7px 10px;box-shadow:none;transition:border-color .16s}
+.editor-dialog>.inline-editor{position:relative;inset:auto;z-index:2;width:100%;max-height:none;overflow:visible;box-sizing:border-box;flex:none;display:flex;flex-direction:column;align-items:stretch;gap:5px;margin:0 0 10px;padding:6px 9px;box-shadow:none;transition:border-color .16s}
 .editor-dialog>.inline-editor:not(.is-idle){border-color:color-mix(in srgb,var(--a1) 65%,var(--line-2))}
 .editor-dialog>.editor-body{flex:1;min-height:0;height:auto}
 .editor-dialog .editor-view,.editor-dialog .editor-side{min-height:0}
 @media(max-width:860px){.inline-editor-head{flex-wrap:wrap}#inlineEditor .editor-zoom-controls{margin-inline-start:0}}
-@media(max-width:760px){.editor-dialog>.inline-editor{max-height:34vh;overflow-y:auto}.inline-rich-slot{flex-basis:100%;min-width:0}}
+@media(max-width:760px){.editor-dialog>.inline-editor{max-height:34vh;overflow-y:auto}
+/* ROOT CAUSE of the empty strip under the ribbon:
+   #inlineEditorField is the rich editor's .classic-content, and that is hidden
+   below with display:none!important. What remains is .inline-rich-slot, a box
+   that still reserved min-height:36px with nothing inside it. The slot has no
+   reason to exist in the dialog layout, so it contributes no height at all;
+   the field is positioned onto the box being edited instead. */
+/* Only collapse it when the ribbon actually hosts the formatting bar, so the
+   fullscreen editor and any fallback path keep their own toolbar. The flag is
+   set by app.js instead of using :has(), which older browsers lack. */
+#inlineEditor.has-rbn .inline-rich-slot{min-height:0!important;height:0!important;
+  flex:0 0 0!important;padding:0!important;margin:0!important;border:0!important;
+  overflow:visible}
+#inlineEditor.has-rbn .inline-editor-workbench{min-height:0!important;padding:0!important;
+  margin:0!important;border:0!important;overflow:visible;flex:0 0 auto!important;gap:0!important}
+#inlineEditor:not(.has-rbn) .inline-editor-workbench{gap:5px}
+/* The formatting panel fills itself from rich-editor.js; until it does, it
+   must not render an empty panel with a caption. :empty cannot match nodes
+   holding a text node, so it is paired with the explicit marker class. */
+.rbn-panel:has(> .rbn-body:empty),
+.rbn-panel:has(> .rbn-body[data-empty="1"]){display:none}
+/* the shell already spaces its children; the ribbon must not add to it */
+.editor-dialog>.inline-editor>.rbn{margin:0}.inline-rich-slot{flex-basis:100%;min-width:0}}
 .block-source-edit,.block-tr-edit{cursor:text;border-radius:5px;padding:3px 5px;transition:background .15s,color .15s}.block-source-edit:hover,.block-source-edit:focus-visible,.block-tr-edit:hover,.block-tr-edit:focus-visible{background:var(--surface);color:var(--text);outline:1px solid var(--a1)}
 .inline-editor.show-output .classic-editor,.inline-editor.show-output .inline-tool-group{opacity:0;pointer-events:none}
 .bar-wrap{display:flex;align-items:center;gap:8px;margin-top:8px}.bar-wrap>.bar{flex:1;margin-top:0}.bar-percent{flex:none;min-width:34px;text-align:end;direction:ltr;font-size:10px;font-weight:700;color:var(--a2);font-variant-numeric:tabular-nums}

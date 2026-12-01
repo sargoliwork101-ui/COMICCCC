@@ -10640,6 +10640,11 @@ function bindEvents() {
     const tab = event.target.closest('[data-rbn-tab]');
     if (tab) selectEditorRibbonTab(tab.dataset.rbnTab);
   });
+  // Flag the dialog shell so CSS can stop the (hidden) rich editor's empty slot
+  // from reserving a strip of dead height under the ribbon.
+  const inlineShell = $('inlineEditor');
+  if (inlineShell) inlineShell.classList.toggle('has-rbn', !!inlineShell.querySelector('[data-rbn]'));
+
   // restore the saved pin state on load
   setEditorRibbonPinned(editorRibbonPinned());
   if (editorRibbonPinned()) document.querySelector('#inlineEditor [data-rbn]')?.classList.add('is-open');

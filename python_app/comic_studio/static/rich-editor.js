@@ -30,6 +30,8 @@
     if (ribbonHost) {
       ribbonHost.append(tabs, toolbar);
       tabs.classList.add('in-ribbon'); toolbar.classList.add('in-ribbon');
+      // the panel is hidden while empty; the marker makes it visible now
+      delete ribbonHost.dataset.empty;
     } else {
       shell.prepend(tabs, toolbar);
     }
