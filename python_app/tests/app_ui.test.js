@@ -5800,6 +5800,30 @@ function check(name, condition, detail = null) {
     check('the dialog shell is flagged has-rbn so the dead strip collapses',
       $('inlineEditor').classList.contains('has-rbn'));
 
+    // ---- formatting families ----
+    {
+      const fmtRow = window.document.querySelector('[data-ribbon-format] .classic-row');
+      const groups = [...fmtRow.querySelectorAll(':scope > .classic-group')];
+      const names = groups.map((g) => g.dataset.group);
+      check('the formatting row is split into labelled families',
+        names.join(',') === 'قلم,پاراگراف,فهرست,پیوند,درج,تاریخچه,ابزار', names.join(','));
+      check('every family has a role and a name for assistive tech',
+        groups.every((g) => g.getAttribute('role') === 'group'
+          && (g.getAttribute('aria-label') || '').trim() === g.dataset.group));
+      check('no formatting control is left outside a family',
+        [...fmtRow.children].every((c) => c.classList.contains('classic-group')
+          || c.classList.contains('classic-sep')));
+      check('each family holds its own controls',
+        groups.every((g) => g.children.length > 0));
+      const total = groups.reduce((n, g) => n + g.querySelectorAll('button,select,input').length, 0);
+      check('grouping did not drop or duplicate any formatting control',
+        total === 28, 'total=' + total);
+      check('bold, colour and clear sit in the same family',
+        groups.find((g) => g.dataset.group === 'قلم').querySelectorAll('button,input').length === 6);
+      check('alignment and direction share the paragraph family',
+        groups.find((g) => g.dataset.group === 'پاراگراف').querySelectorAll('button,select').length === 7);
+    }
+
     // ---- office-style pin / collapse ----
     check('the ribbon has a pin and a collapse control',
       !!ribbon.querySelector('[data-rbn-pin]') && !!ribbon.querySelector('[data-rbn-collapse]'));

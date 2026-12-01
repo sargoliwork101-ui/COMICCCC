@@ -104,7 +104,46 @@
       try { document.execCommand(command, false, value); } catch {}
       remember(); changed();
     }
-    function button(row, key, title, fn) { const b = document.createElement('button'); b.type = 'button'; b.className = 'classic-button'; b.title = title; b.setAttribute('aria-label', title); b.innerHTML = icon(key); b.addEventListener('mousedown', (e) => e.preventDefault()); b.addEventListener('click', fn); row.appendChild(b); return b; }
+    // The formatting row is one long wall of identical buttons. `group` lets each
+// control declare which family it belongs to; a dashed separator is inserted
+// when the family changes, so related tools sit together and stay findable.
+const groups = new Map();
+let lastGroup = '';
+function groupFor(row, name) {
+  if (!name) return row;
+  let box = groups.get(row)?.get(name);
+  if (!box) {
+    if (!groups.has(row)) groups.set(row, new Map());
+    box = document.createElement('div');
+    box.className = 'classic-group';
+    box.dataset.group = name;
+    box.setAttribute('role', 'group');
+    box.setAttribute('aria-label', name);
+    row.appendChild(box);
+    groups.get(row).set(name, box);
+    lastGroup = name;
+  }
+  return box;
+}
+function button(row, key, title, fn, group) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'classic-button'; b.title = title;
+  b.setAttribute('aria-label', title); b.innerHTML = icon(key);
+  if (group) b.dataset.group = group;
+  b.addEventListener('mousedown', (e) => e.preventDefault());
+  b.addEventListener('click', fn);
+  const host = group ? groupFor(row, group) : row;
+  // a family change gets a visible break so the row reads as sections
+  if (group && lastGroup && lastGroup !== group) {
+    const sep = document.createElement('span');
+    sep.className = 'classic-sep';
+    sep.setAttribute('aria-hidden', 'true');
+    row.insertBefore(sep, host);
+  }
+  lastGroup = group || lastGroup;
+  host.appendChild(b);
+  return b;
+}
     const format = document.createElement('select'); format.setAttribute('aria-label', 'قالب بند');
     [['p','Paragraph'],['h1','Heading 1'],['h2','Heading 2'],['h3','Heading 3'],['h4','Heading 4'],['h5','Heading 5'],['h6','Heading 6'],['pre','Preformatted']].forEach(([v,t]) => { const o = document.createElement('option'); o.value=v; o.textContent=t; format.appendChild(o); });
     format.addEventListener('change', () => {
@@ -112,13 +151,13 @@
       if (typeof options.formatBlock === 'function' && options.formatBlock(format.value)) return;
       exec('formatBlock', `<${format.value}>`);
     });
-    [['bold','پررنگ'],['italic','ایتالیک'],['underline','زیرخط'],['strikeThrough','خط‌خورده']].forEach(([cmd,label]) => button(row1,cmd,label,()=>{ if (mode !== 'visual') setMode('visual'); return options.inlineCommand ? options.inlineCommand(cmd, () => exec(cmd)) : exec(cmd); }));
-    const color=document.createElement('input'); color.type='color';color.value='#000000';color.className='classic-color';color.setAttribute('aria-label','رنگ متن');color.title='رنگ متن (کلمهٔ انتخابی یا خط فعلی)'; color.addEventListener('pointerdown',remember); color.addEventListener('input',()=>{ if (mode !== 'visual') setMode('visual'); if (!options.color || !options.color(color.value)) exec('foreColor',color.value);});row1.appendChild(color);
-    const clearBtn=button(row1,'removeFormat','پاک کردن قالب‌بندی',()=>{ if (mode !== 'visual') setMode('visual'); return options.clearFormat ? options.clearFormat(() => exec('removeFormat')) : exec('removeFormat'); });
+    [['bold','پررنگ'],['italic','ایتالیک'],['underline','زیرخط'],['strikeThrough','خط‌خورده']].forEach(([cmd,label]) => button(row1,cmd,label,()=>{ if (mode !== 'visual') setMode('visual'); return options.inlineCommand ? options.inlineCommand(cmd, () => exec(cmd)) : exec(cmd); },'قلم'));
+    const color=document.createElement('input'); color.type='color';color.value='#000000';color.className='classic-color';color.dataset.group='قلم';color.setAttribute('aria-label','رنگ متن');color.title='رنگ متن (کلمهٔ انتخابی یا خط فعلی)'; color.addEventListener('pointerdown',remember); color.addEventListener('input',()=>{ if (mode !== 'visual') setMode('visual'); if (!options.color || !options.color(color.value)) exec('foreColor',color.value);});groupFor(row1,'قلم').appendChild(color);
+    const clearBtn=button(row1,'removeFormat','پاک کردن قالب‌بندی',()=>{ if (mode !== 'visual') setMode('visual'); return options.clearFormat ? options.clearFormat(() => exec('removeFormat')) : exec('removeFormat'); },'قلم');
     if (options.clearFormatId) clearBtn.id = options.clearFormatId;
-    [['justifyRight','تراز راست','right'],['justifyCenter','تراز وسط','center'],['justifyLeft','تراز چپ','left'],['justifyFull','جاستیفای','justify']].forEach(([cmd,label,value])=>button(row1,cmd,label,()=>{ if (mode !== 'visual') setMode('visual'); return options.align ? options.align(value) : exec(cmd); }));
+    [['justifyRight','تراز راست','right'],['justifyCenter','تراز وسط','center'],['justifyLeft','تراز چپ','left'],['justifyFull','جاستیفای','justify']].forEach(([cmd,label,value])=>button(row1,cmd,label,()=>{ if (mode !== 'visual') setMode('visual'); return options.align ? options.align(value) : exec(cmd); },'پاراگراف'));
     function direction(dir){restore();document.execCommand('formatBlock',false,'div');const node=window.getSelection()?.anchorNode;let element=node?.nodeType===1?node:node?.parentElement;while(element&&element!==field&&!['DIV','P','LI','H1','H2','H3','H4','H5','H6','PRE','BLOCKQUOTE'].includes(element.tagName))element=element.parentElement;if(element&&element!==field)element.style.direction=dir;else field.style.direction=dir;remember();field.dispatchEvent(new Event('input',{bubbles:true}));changed();}
-    button(row1,'rtl','راست‌به‌چپ',()=>{ if (mode !== 'visual') setMode('visual'); return options.direction ? options.direction('rtl') : direction('rtl'); });button(row1,'ltr','چپ‌به‌راست',()=>{ if (mode !== 'visual') setMode('visual'); return options.direction ? options.direction('ltr') : direction('ltr'); });
+    button(row1,'rtl','راست‌به‌چپ',()=>{ if (mode !== 'visual') setMode('visual'); return options.direction ? options.direction('rtl') : direction('rtl'); },'پاراگراف');button(row1,'ltr','چپ‌به‌راست',()=>{ if (mode !== 'visual') setMode('visual'); return options.direction ? options.direction('ltr') : direction('ltr'); },'پاراگراف');
     let modal = null, modalKeyHandler = null;
     function closeModal(opts = {}) {
       if (!modal) return false;
@@ -155,20 +194,21 @@
     }
     function insertHTML(value) { exec('insertHTML', sanitize(value)); }
     function linkDialog() { dialog('درج پیوند', (box,apply,error) => { const label=document.createElement('label'); label.textContent='نشانی URL'; const input=document.createElement('input'); input.type='url'; input.placeholder='https://example.com'; label.append(input); const line=document.createElement('label'); line.className='classic-check'; const check=document.createElement('input'); check.type='checkbox'; line.append(check,document.createTextNode('باز شدن در تب جدید')); box.append(label,line); apply.addEventListener('click',()=>{ const url=safeURL(input.value); if(!url){error.textContent='نشانی معتبر وارد کنید.';return;} const blank=check.checked; closeModal(); restore(); const sel=window.getSelection(); if (!sel || sel.isCollapsed) insertHTML(`<a href="${url.replace(/&/g,'&amp;').replace(/"/g,'&quot;')}"${blank?' target="_blank"':''}>${url.replace(/&/g,'&amp;').replace(/</g,'&lt;')}</a>`); else { document.execCommand('createLink',false,url); const node=window.getSelection()?.anchorNode; const a=(node?.nodeType===1?node:node?.parentElement)?.closest('a'); if(a&&field.contains(a)){ if(blank){a.target='_blank';a.rel='noopener noreferrer';} else {a.removeAttribute('target');a.removeAttribute('rel');} } remember(); changed(); } }); }); }
-    row1.appendChild(format);
-    [['insertUnorderedList','فهرست نقطه‌ای'],['insertOrderedList','فهرست شماره‌دار']].forEach(([cmd,label]) => button(row1,cmd,label,()=>exec(cmd)));
-    button(row1,'blockquote','نقل‌قول',()=>exec('formatBlock','<blockquote>'));
-    button(row1,'outdent','کاهش تورفتگی',()=>exec('outdent')); button(row1,'indent','افزایش تورفتگی',()=>exec('indent'));
-    button(row1,'link','درج پیوند (Ctrl+K)',linkDialog);
-    button(row1,'unlink','حذف پیوند',()=>exec('unlink')); button(row1,'more','درج Read More',()=>insertHTML('<hr data-readmore="true">')); button(row1,'horizontal','خط افقی',()=>insertHTML('<hr>'));
+    format.dataset.group = 'پاراگراف';
+    groupFor(row1,'پاراگراف').appendChild(format);
+    [['insertUnorderedList','فهرست نقطه‌ای'],['insertOrderedList','فهرست شماره‌دار']].forEach(([cmd,label]) => button(row1,cmd,label,()=>exec(cmd),'فهرست'));
+    button(row1,'blockquote','نقل‌قول',()=>exec('formatBlock','<blockquote>'),'فهرست');
+    button(row1,'outdent','کاهش تورفتگی',()=>exec('outdent'),'فهرست'); button(row1,'indent','افزایش تورفتگی',()=>exec('indent'),'فهرست');
+    button(row1,'link','درج پیوند (Ctrl+K)',linkDialog,'پیوند');
+    button(row1,'unlink','حذف پیوند',()=>exec('unlink'),'پیوند'); button(row1,'more','درج Read More',()=>insertHTML('<hr data-readmore="true">'),'درج'); button(row1,'horizontal','خط افقی',()=>insertHTML('<hr>'),'درج');
     function imageDialog(){dialog('درج تصویر', (box,apply,error)=>{const label=document.createElement('label');label.textContent='نشانی تصویر';const url=document.createElement('input');url.type='url';url.placeholder='https://example.com/image.png';label.appendChild(url);const fileLabel=document.createElement('label');fileLabel.textContent='یا انتخاب فایل تصویر (حداکثر ۲ مگابایت)';const file=document.createElement('input');file.type='file';file.accept='image/png,image/jpeg,image/gif,image/webp';fileLabel.append(file);const altLabel=document.createElement('label');altLabel.textContent='متن جایگزین';const alt=document.createElement('input');altLabel.append(alt);box.append(label,fileLabel,altLabel);apply.addEventListener('click',async()=>{let src='';if(file.files?.length){const f=file.files[0];if(!['image/png','image/jpeg','image/gif','image/webp'].includes(f.type)||f.size>2*1024*1024){error.textContent='فایل باید PNG، JPEG، GIF یا WebP و حداکثر ۲ مگابایت باشد.';return;}const opened=modal;try{src=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.readAsDataURL(f);});}catch{error.textContent='خواندن فایل تصویر ممکن نبود.';return;}if(modal!==opened)return;}else src=safeURL(url.value,true);if(!src){error.textContent='نشانی یا فایل تصویر معتبر انتخاب کنید.';return;}const image=document.createElement('img');image.src=src;image.alt=alt.value;closeModal();insertHTML(image.outerHTML);});});}
-    button(row1,'image','درج تصویر',imageDialog);
+    button(row1,'image','درج تصویر',imageDialog,'درج');
     function tableDialog(){dialog('درج جدول',(box,apply,error)=>{const rowLabel=document.createElement('label');rowLabel.textContent='تعداد ردیف (۱ تا ۸)';const rows=document.createElement('input');rows.type='number';rows.min='1';rows.max='8';rows.value='2';rowLabel.append(rows);const colLabel=document.createElement('label');colLabel.textContent='تعداد ستون (۱ تا ۸)';const cols=document.createElement('input');cols.type='number';cols.min='1';cols.max='8';cols.value='2';colLabel.append(cols);box.append(rowLabel,colLabel);apply.addEventListener('click',()=>{const r=+rows.value,c=+cols.value;if(!Number.isInteger(r)||!Number.isInteger(c)||r<1||r>8||c<1||c>8){error.textContent='تعداد سطر و ستون باید بین ۱ تا ۸ باشد.';return;}const table='<table><tbody>'+Array.from({length:r},()=>'<tr>'+Array.from({length:c},()=>'<td>متن</td>').join('')+'</tr>').join('')+'</tbody></table><p><br></p>';closeModal();insertHTML(table);});});}
-    button(row1,'table','درج جدول',tableDialog);
+    button(row1,'table','درج جدول',tableDialog,'درج');
     const undo = () => options.undo ? options.undo() : exec('undo'); const redo = () => options.redo ? options.redo() : exec('redo');
-    button(row1,'undo','واگرد',undo); button(row1,'redo','ازنو',redo);
-    const plain=button(row1,'plain','چسباندن به‌صورت متن ساده',()=>{plainPaste=!plainPaste;plain.setAttribute('aria-pressed',String(plainPaste));});plain.setAttribute('aria-pressed','false');
-    const full=button(row1,'fullscreen','تمام‌صفحه',()=>{ if (!shell.classList.contains('classic-fullscreen') && typeof options.onEnsureTarget === 'function' && options.onEnsureTarget() === false) return; shell.classList.toggle('classic-fullscreen'); const enabled=shell.classList.contains('classic-fullscreen'); options.onFullscreen?.(enabled); full.setAttribute('aria-pressed',String(enabled));});full.setAttribute('aria-pressed','false');full.dataset.allowText='1';
+    button(row1,'undo','واگرد',undo,'تاریخچه'); button(row1,'redo','ازنو',redo,'تاریخچه');
+    const plain=button(row1,'plain','چسباندن به‌صورت متن ساده',()=>{plainPaste=!plainPaste;plain.setAttribute('aria-pressed',String(plainPaste));},'ابزار');plain.setAttribute('aria-pressed','false');
+    const full=button(row1,'fullscreen','تمام‌صفحه',()=>{ if (!shell.classList.contains('classic-fullscreen') && typeof options.onEnsureTarget === 'function' && options.onEnsureTarget() === false) return; shell.classList.toggle('classic-fullscreen'); const enabled=shell.classList.contains('classic-fullscreen'); options.onFullscreen?.(enabled); full.setAttribute('aria-pressed',String(enabled));},'ابزار');full.setAttribute('aria-pressed','false');full.dataset.allowText='1';
     ['focus','keyup','mouseup'].forEach((name)=>field.addEventListener(name,remember));
     field.addEventListener('input',()=>{remember();changed();}); source.addEventListener('input',changed);
     field.addEventListener('paste',(e)=>{e.preventDefault();const data=e.clipboardData; const rich=data?.getData('text/html'); if(!plainMode&&!plainPaste&&rich) insertHTML(rich); else exec('insertText',data?.getData('text/plain')||'');});

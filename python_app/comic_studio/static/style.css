@@ -115,7 +115,24 @@ body.light{color-scheme:light;--bg:#f3f4f8;--surface:#fff;--surface-2:#f0f1f6;--
   background:transparent;color:var(--muted)}
 .rbn-fmt .classic-tabs button[aria-selected="true"]{background:var(--surface-2);
   border-color:var(--line);color:var(--a2);font-weight:700}
-.rbn-fmt .classic-toolbar{border:0;background:transparent;padding:0;display:flex}
+.rbn-fmt .classic-toolbar{border:0;background:transparent;padding:0;display:flex;width:100%}
+/* Formatting families: each group is its own little cluster with a subtle
+   tray, so a 28-button wall reads as a handful of labelled sections. */
+.rbn-fmt .classic-group{display:inline-flex;align-items:center;gap:1px;padding:1px;
+  border-radius:6px;background:transparent;
+  border:1px solid var(--line);flex:none}
+.rbn-fmt .classic-group[data-group]{position:relative}
+/* the group name is shown as a tooltip-ish caption on hover */
+.rbn-fmt .classic-group:after{content:attr(data-group);position:absolute;top:calc(100% + 3px);
+  inset-inline-start:50%;transform:translateX(50%);font-size:8px;color:var(--faint);
+  white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .12s}
+.rbn-fmt .classic-group:hover:after{opacity:1}
+.rbn-fmt .classic-group>.classic-button,.rbn-fmt .classic-group>.classic-color{
+  border-radius:4px;background:transparent;border:1px solid transparent}
+.rbn-fmt .classic-group>.classic-button:hover{background:var(--surface);border-color:var(--line)}
+.rbn-fmt .classic-group>select{height:26px;max-width:104px;font-size:10px;background:transparent;
+  border:1px solid transparent;border-radius:4px}
+.rbn-fmt .classic-group>select:hover{background:var(--surface);border-color:var(--line)}
 .rbn-fmt .classic-row{display:flex;flex-wrap:wrap;gap:2px;align-items:center}
 .rbn-fmt .classic-row .classic-button{width:26px;height:26px;padding:0;border-radius:4px;
   border:1px solid transparent;background:transparent;color:var(--text);font-size:12px}
@@ -124,7 +141,7 @@ body.light{color-scheme:light;--bg:#f3f4f8;--surface:#fff;--surface-2:#f0f1f6;--
 .rbn-fmt .classic-row .classic-button[aria-pressed="true"]{color:var(--a2);background:var(--surface-2)}
 .rbn-fmt .classic-row select{height:26px;max-width:96px;font-size:10px}
 .rbn-fmt .classic-row .classic-color{width:26px;height:26px}
-.rbn-fmt .classic-sep{width:1px;height:20px;background:var(--line);margin:0 3px;align-self:center}
+.rbn-fmt .classic-sep{width:1px;height:18px;background:var(--line);margin:0 2px;align-self:center}
 
 /* the text field keeps its own row under the ribbon */
 .inline-rich-slot .classic-editor{position:static!important;border:0!important;
