@@ -5683,6 +5683,16 @@ function check(name, condition, detail = null) {
       !!homeBand.querySelector('#inlineFontFamily') && !!homeBand.querySelector('#inlineLineSize')
       && !!homeBand.querySelector('#inlineSizeUp') && !!homeBand.querySelector('#inlineSizeDown'));
 
+    // display + box actions share one panel named "نمایش"
+    const caps = [...homeBand.querySelectorAll('.rbn-panel')]
+      .map((pn) => (pn.querySelector('.rbn-cap')?.textContent || '').trim());
+    check('display and box actions are merged into one "نمایش" panel',
+      caps.filter((c) => c === 'نمایش').length === 1
+      && !caps.includes('ویرایش کادر')
+      && !!homeBand.querySelector('.rbn-panel .rbn-body #editorZoomIn')
+      && !!homeBand.querySelector('.rbn-panel .rbn-body #inlinePreview'),
+      caps.join(' / '));
+
     // the rich editor's formatting bar is routed into the ribbon panel
     const fmtHost = window.document.querySelector('#inlineEditor [data-ribbon-format]');
     check('a formatting panel exists for the rich editor', Boolean(fmtHost));
