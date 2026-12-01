@@ -58,7 +58,7 @@ npm run test:studio -- --browser --real-ocr
 
 | فرمان | چه‌چیزی را اجرا می‌کند |
 |---|---|
-| `npm test` | **۲۲ فایل تست افزونهٔ Chrome** (منطق popup/background/viewer، صفحه‌های ترجمه، تبدیل PDF، راهنما و همگام‌سازی راهنما با Studio). جایگزین تست‌های Studio نیست. |
+| `npm test` | **۲۳ فایل تست افزونهٔ Chrome** (منطق popup/background/viewer، صفحه‌های ترجمه، تبدیل PDF، راهنما و همگام‌سازی راهنما با Studio). جایگزین تست‌های Studio نیست. |
 | `npm run test:studio` | ۱۰ مجموعه: تستر + Python + رابط Studio + کتابخانه‌های JS + lint + `npm test` افزونه. |
 | `npm run test:studio -- --browser` | ۱۵ مجموعه؛ پنج مجموعهٔ Chromium واقعی اضافه می‌شود. |
 | `npm run test:extension-browser` | فقط آزمون Chromium اختصاصی افزونه (چهار صفحه، OCR محلی Tesseract، پنل‌های تزریقی). |
@@ -83,13 +83,13 @@ npm run test:studio -- --browser --real-ocr
 
 ## ۴. وضعیت بررسی این نسخه — ۴.۹۱
 
-مبنای برنامه: شاخهٔ کاری `arena/9db9c46f-comicccc`، Studio 4.90 / 4.9.0، افزونهٔ 3.28. محیط: Linux x86-64، Node.js 22، Python 3.11.
+مبنای برنامه: شاخهٔ کاری `arena/9db9c46f-comicccc`، Studio 4.90 / 4.9.0، افزونهٔ 3.36. محیط: Linux x86-64، Node.js 22، Python 3.11.
 
 | مجموعه | نتیجهٔ مشاهده‌شده |
 |---|---|
 | کل Python، بدون opt-in مدل | **۷۹۵ passed، ۷ skipped، ۱ xfailed** |
 | رابط شبیه‌سازی‌شده (`app_ui.test.js`) | **۵۰۶ PASS / ۰ FAIL** |
-| `npm test` افزونه | **۲۲ فایل، همگی موفق** |
+| `npm test` افزونه | **۲۳ فایل، همگی موفق** |
 | اجرای تجمیعی `--browser` | **۱۵ از ۱۵ مجموعه موفق**، کد خروج ۰ |
 | Chromium: سربرگ، نوار ابزار، اعلان‌ها، افزونه، گردش‌کار کامل | همگی موفق |
 | lint (ESLint با قواعد باگ‌یاب) | پاک، ۰ خطا |

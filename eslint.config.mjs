@@ -36,7 +36,9 @@ export default [
         setStatus: 'readonly', setTaskTitle: 'readonly', setJobHint: 'readonly',
         refreshAll: 'readonly',
         refreshCard: 'readonly', refreshSummary: 'readonly', drawThumb: 'readonly',
-        openEditor: 'readonly', PDFImportStore: 'readonly',
+        openEditor: 'readonly', PDFImportStore: 'readonly', ItemBank: 'readonly',
+        // انبار موقت تصویرها روی دیسک (viewer.js) که trans.js هم از آن استفاده می‌کند
+        ensureItemBlob: 'readonly', enforceRamBudget: 'readonly', releaseItemMemory: 'readonly',
         extConfirm: 'readonly', extAlert: 'readonly'
       }
     },

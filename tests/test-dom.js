@@ -90,7 +90,15 @@ window.scrollTo = () => {};
 window.HTMLElement.prototype.scrollIntoView = () => {};
 window.requestAnimationFrame = (cb) => setTimeout(cb, 0);
 
-const scripts = ['../extension/vendor/jspdf.umd.min.js', '../extension/src/core/pdfbuilder.js', '../extension/vendor/tesseract.min.js', '../extension/src/core/ocr.js', '../extension/src/core/typeset.js', '../extension/src/core/translate.js', '../extension/src/core/ai-translate.js', '../extension/src/core/pdf-import-store.js', '../extension/src/viewer/viewer.js', '../extension/src/viewer/trans.js'];
+// انبار موقت تصویرها روی دیسک: بدون IndexedDB هم برنامه باید کار کند، ولی برای تست
+// کردن مسیر «کتاب بلند» یک IndexedDB واقعی (in-memory) به صفحه تزریق می‌شود.
+// Blob نود هم به صفحه داده می‌شود چون Blob ساختگی jsdom را نمی‌توان داخل IndexedDB
+// کلون کرد؛ خود کروم Blob واقعی را پشتیبانی می‌کند.
+window.Blob = Blob;
+window.indexedDB = require('fake-indexeddb').indexedDB;
+window.IDBKeyRange = require('fake-indexeddb').IDBKeyRange;
+
+const scripts = ['../extension/vendor/jspdf.umd.min.js', '../extension/src/core/pdfbuilder.js', '../extension/vendor/tesseract.min.js', '../extension/src/core/ocr.js', '../extension/src/core/typeset.js', '../extension/src/core/translate.js', '../extension/src/core/ai-translate.js', '../extension/src/core/pdf-import-store.js', '../extension/src/core/item-bank.js', '../extension/src/viewer/viewer.js', '../extension/src/viewer/trans.js'];
 for (const f of scripts) {
   const code = fs.readFileSync(path.join(__dirname, f), 'utf8');
   try {
@@ -124,8 +132,8 @@ const $ = (id) => window.document.getElementById(id);
   check('manifest name and action title use HASAYA', manifest.name === 'HASAYA' &&
     manifest.action.default_title === 'HASAYA');
   check('extension remains Manifest V3', manifest.manifest_version === 3);
-  check('manifest and viewer version badge are synchronized at 3.28', manifest.version === '3.28' &&
-    window.document.querySelector('.version-pill').textContent.includes('۳.۲۸'));
+  check('manifest and viewer version badge are synchronized at 3.36', manifest.version === '3.36' &&
+    window.document.querySelector('.version-pill').textContent.includes('۳.۳۶'));
   const viewerCss = fs.readFileSync(path.join(ROOT, 'src/viewer/viewer.css'), 'utf8');
   check('topbar keeps the hamburger visible while the page scrolls',
     /\.topbar\s*\{[^}]*position:\s*sticky;[^}]*top:\s*0;/s.test(viewerCss));
@@ -437,6 +445,38 @@ const $ = (id) => window.document.getElementById(id);
   $('saveImgBtn').click();
   for (let i = 0; i < 80; i++) { await sleep(100); if (!ev('building')) break; }
   check('image save finished', !ev('building'));
+
+  // کتاب بلند: تعداد صفحه محدود نیست، اما فایل‌ها نباید همه در رم بمانند
+  {
+    const NodeBlob = Blob;
+    window.__testBlob = new NodeBlob([Buffer.alloc(4096, 7)], { type: 'image/png' });
+    ev('items.forEach((it) => { if (it.state === "ok") { it.blob = window.__testBlob; it.bytes = it.blob.size; } })');
+    const okCount = ev('items.filter((it) => it.state === "ok").length');
+    check('long book: every file starts in RAM', okCount > 0 &&
+      ev('items.filter((it) => it.state === "ok" && it.blob).length') === okCount, okCount);
+
+    ev('setRamBudget(0)');
+    await ev('enforceRamBudget()');
+    check('long book: over-budget files move to the disk bank', okCount > 0 &&
+      ev('items.filter((it) => it.state === "ok" && !it.blob && it.bankKey).length') === okCount,
+      ev('JSON.stringify(items.map((it) => ({ ok: it.state, blob: !!it.blob, key: it.bankKey })))'));
+    check('long book: each image gets its own bank key', new Set(ev('items.filter((it) => it.bankKey).map((it) => it.bankKey)')).size === okCount);
+    check('long book: card still shows dimensions after the file left RAM',
+      /\d+×\d+/.test($('grid').querySelector('.item .meta').innerText), $('grid').querySelector('.item .meta').innerText);
+
+    const back = await ev('(async () => { const it = items.find((x) => x.state === "ok" && x.bankKey); const blob = await ensureItemBlob(it); return { size: blob && blob.size, inRam: !!it.blob }; })()');
+    check('long book: a file can be read back from the disk bank', back.size === 4096 && back.inRam === true, back);
+
+    const built = await ev('(async () => { const it = items.find((x) => x.state === "ok"); setRamBudget(0); await enforceRamBudget(); const list = await makePdfItems([it], false); const before = !!list[0].blob; const segs = await prepare(list[0], 0.5); return { pages: list.length, segs: segs.length, bytes: segs[0].data.length, heldInRam: before, freedAgain: !it.blob }; })()');
+    check('long book: PDF page is built from the disk copy, one image at a time',
+      built.pages === 1 && built.segs === 1 && built.bytes > 0 && built.heldInRam === false && built.freedAgain === true, built);
+
+    const thumb = await ev('(async () => { const it = items.find((x) => x.state === "ok"); await drawThumb(it); return !!it.el.querySelector("canvas"); })()');
+    check('long book: thumbnail still draws after the file moved to disk', thumb === true);
+
+    ev('setRamBudget(400 * 1024 * 1024)');
+    await ev('enforceRamBudget()');
+  }
 
   // 2.30: حذف دسته‌جمعی کارت‌های انتخاب‌شده
   {

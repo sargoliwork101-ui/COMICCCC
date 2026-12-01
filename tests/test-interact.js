@@ -72,7 +72,7 @@ function boot() {
   window.DragEvent = class DragEvent extends window.MouseEvent {
     constructor(type, init = {}) { super(type, init); this.dataTransfer = init.dataTransfer; }
   };
-  for (const f of ['../extension/vendor/jspdf.umd.min.js', '../extension/src/core/pdfbuilder.js', '../extension/vendor/tesseract.min.js', '../extension/src/core/ocr.js', '../extension/src/core/typeset.js', '../extension/src/core/translate.js', '../extension/src/core/ai-translate.js', '../extension/src/core/pdf-import-store.js', '../extension/src/viewer/viewer.js', '../extension/src/viewer/trans.js']) {
+  for (const f of ['../extension/vendor/jspdf.umd.min.js', '../extension/src/core/pdfbuilder.js', '../extension/vendor/tesseract.min.js', '../extension/src/core/ocr.js', '../extension/src/core/typeset.js', '../extension/src/core/translate.js', '../extension/src/core/ai-translate.js', '../extension/src/core/pdf-import-store.js', '../extension/src/core/item-bank.js', '../extension/src/viewer/viewer.js', '../extension/src/viewer/trans.js']) {
     vm.runInContext(fs.readFileSync(__dirname + '/' + f, 'utf8'), ctx, { filename: f });
   }
   return { dom, window, ctx, ev, $: (id) => window.document.getElementById(id) };

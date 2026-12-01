@@ -182,11 +182,20 @@ async function ensureFont() {
 }
 
 // تصویر ترجمه‌شده را از روی بلوک‌ها (دوباره) می‌سازد
+// نسخهٔ قبلی تصویر ترجمه‌شده اگر روی دیسک بود پاک شود تا فایل یتیم نماند
+function dropStoredEdited(it) {
+  if (it && it.edited && it.edited.bankKey) {
+    try { window.ItemBank.del(it.edited.bankKey); } catch { /* بی‌اهمیت */ }
+  }
+}
+
 async function renderEdited(it) {
   const active = it.ocr && it.ocr.blocks.some((b) => b.enabled && b.tr && b.tr.trim());
-  if (!active) { it.edited = null; return; }
+  if (!active) { dropStoredEdited(it); it.edited = null; return; }
   if (!canConvert(it.w, it.h)) throw new Error('ابعاد تصویر برای ترجمه بیش از حد بزرگ است');
   await ensureFont();
+  // اگر فایل اصلی روی دیسک است، پیش از رندر به رم برگردد
+  await ensureItemBlob(it);
   const bmp = await createImageBitmap(it.blob, { imageOrientation: 'none' });
   const w = bmp.width, h = bmp.height;
   let cv;
@@ -199,7 +208,11 @@ async function renderEdited(it) {
     cv = null;
   }
   const u8 = new Uint8Array(await blob.slice(0, 64).arrayBuffer());
+  dropStoredEdited(it);
   it.edited = { i: it.i, blob, info: sniff(u8), w, h };
+  // نسخهٔ ترجمه‌شده هم مثل اصل تصویر در بودجهٔ حافظه حساب می‌شود
+  await enforceRamBudget();
+  await releaseItemMemory(it);
 }
 
 async function runTranslate() {
@@ -273,6 +286,7 @@ async function runTranslate() {
       prog(0);
       setStatus(`در حال خواندن متن تصویر ${k + 1} از ${list.length}...`);
       try {
+        await ensureItemBlob(it);
         const bmp = await createImageBitmap(it.blob, { imageOrientation: 'none' });
         let lines;
         const stats = { raw: 0, kept: 0 };
@@ -1136,8 +1150,13 @@ function buildEditor() {
 
 function setEdImage(item = EDI) {
   if (!item) return;
-  // نمایش تصویر اصلی زیر لایهٔ قابل‌ویرایش؛ نمایش خروجیِ ازقبل‌رندرشده متن را دوبار نشان می‌داد.
-  const blob = item.blob;
+  if (item.blob) { paintEdImage(item.blob); return; }
+  // فایل روی دیسک است؛ اول به رم برگردد
+  ensureItemBlob(item)
+    .then((blob) => paintEdImage(blob))
+    .catch((e) => extAlert(e.message || 'تصویر برای ویرایش پیدا نشد', { title: 'خطا در بازکردن ویرایشگر' }));
+}
+function paintEdImage(blob) {
   if (edUrl) URL.revokeObjectURL(edUrl);
   edUrl = URL.createObjectURL(blob);
   $('edImg').onload = () => {

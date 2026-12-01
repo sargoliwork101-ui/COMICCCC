@@ -129,6 +129,86 @@ const ICON_DELETE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
 const ICON_RETRY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>';
 const CONCURRENCY = 4;
 const MAX_CANVAS_H = 16000;
+
+// ---------- بودجهٔ حافظه و انبار موقت روی دیسک ----------
+// کتاب‌های بلند سقف تعداد صفحه ندارند؛ به‌جای شمردن صفحه، مصرف حافظه کنترل می‌شود:
+// تا رسیدن به بودجه، تصویرها در رم می‌مانند و از آن بیشتر روی دیسک مرورگر (IndexedDB)
+// ذخیره و هنگام لازم دوباره خوانده می‌شوند.
+const RAM_BUDGET_BYTES = 400 * 1024 * 1024;
+let ramBudgetBytes = RAM_BUDGET_BYTES;
+let bankNoticeShown = false;
+const SESSION_TAG = 's' + ((globalThis.crypto && globalThis.crypto.randomUUID)
+  ? globalThis.crypto.randomUUID().slice(0, 8)
+  : Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
+
+function setRamBudget(bytes) { ramBudgetBytes = Math.max(0, Number(bytes) || 0); }
+function bankReady() {
+  const bank = window.ItemBank;
+  return !!(bank && typeof bank.available === 'function' && bank.available());
+}
+function blobBytes(obj) { return obj && obj.blob && obj.blob.size ? obj.blob.size : 0; }
+function ramUsedBytes() {
+  let total = 0;
+  for (const it of items) {
+    total += blobBytes(it) + blobBytes(it.edited) + blobBytes(it.cropCache);
+  }
+  return total;
+}
+function bankKey(kind, it) { return `${SESSION_TAG}:${kind}:${it && it.uid != null ? it.uid : 'x'}`; }
+
+// جابه‌جایی یک فایل از رم به دیسک؛ اندازهٔ آزادشده را برمی‌گرداند (۰ = جابه‌جا نشد)
+async function moveToDisk(kind, obj, owner) {
+  if (!obj || !obj.blob || obj.bankKey || !bankReady()) return 0;
+  const size = obj.blob.size || 0;
+  const key = bankKey(kind, owner || obj);
+  try { if (!(await window.ItemBank.put(key, obj.blob))) return 0; } catch { return 0; }
+  obj.bankKey = key;
+  obj.blob = null;
+  return size;
+}
+// برگرداندن فایل از دیسک به رم (فقط اگر لازم باشد)
+async function loadFromDisk(obj) {
+  if (!obj) return null;
+  if (obj.blob) return obj.blob;
+  if (!obj.bankKey || !bankReady()) return null;
+  let blob = null;
+  try { blob = await window.ItemBank.get(obj.bankKey); } catch { blob = null; }
+  if (!blob) return null;
+  obj.blob = blob;
+  return blob;
+}
+async function ensureItemBlob(it) {
+  if (!it) return null;
+  const blob = await loadFromDisk(it);
+  if (!blob) throw new Error('تصویر در حافظهٔ موقت پیدا نشد؛ دوباره بارگیری کنید');
+  return blob;
+}
+// آزادکردن نسخهٔ رم برای فایل‌هایی که روی دیسک دارند (پس از پایان هر کار سنگین)
+async function releaseItemMemory(it) {
+  if (!it) return;
+  if (it.cropCache) it.cropCache = null;
+  for (const obj of [it, it.edited]) {
+    if (obj && obj.bankKey) obj.blob = null;
+  }
+}
+// اگر مصرف رم از بودجه گذشت، قدیمی‌ترین تصویرها روی دیسک می‌روند تا دوباره زیر بودجه بیاییم
+async function enforceRamBudget() {
+  if (!bankReady()) return;
+  let used = ramUsedBytes();
+  if (used <= ramBudgetBytes) return;
+  for (const it of items) {
+    if (used <= ramBudgetBytes) break;
+    if (it.state !== 'ok') continue;
+    if (it.cropCache) { used -= blobBytes(it.cropCache); it.cropCache = null; }
+    used -= await moveToDisk('orig', it, it);
+    used -= await moveToDisk('edit', it.edited, it);
+  }
+  if (!bankNoticeShown && used <= ramBudgetBytes) {
+    bankNoticeShown = true;
+    setStatus('برای اینکه حافظهٔ مرورگر پر نشود، بخشی از تصویرها روی دیسک موقت ذخیره شدند و هنگام خروجی دوباره خوانده می‌شوند.');
+  }
+}
+
 const APP_TITLE = 'HASAYA';
 function setTaskTitle(message = '') {
   document.title = message ? `${message} · ${APP_TITLE}` : APP_TITLE;
@@ -449,22 +529,40 @@ function makeDuplicateData(source) {
     dupNo: nextDupNo,
     selected: true,
     pageGroup: null,
+    // نسخهٔ کپی، فایل خودش را روی دیسک می‌گیرد؛ کلید انبار مبدأ به آن منتقل نمی‌شود
+    bankKey: null,
     cropRect: source.cropRect ? { ...source.cropRect } : null,
     cropCache: null,
     ocr: source.ocr ? { lang: source.ocr.lang, blocks: source.ocr.blocks.map((block) => ({ ...block })) } : null,
-    edited: source.edited ? { ...source.edited } : null,
+    edited: source.edited ? { ...source.edited, bankKey: null } : null,
     el: null
   };
 }
 function duplicateItem(source) {
   if (!source || source.state !== 'ok') return;
-  const duplicate = makeDuplicateData(source);
-  const card = makeCard(duplicate);
-  items.push(duplicate);
-  $('grid').insertBefore(card, source.el.nextSibling);
-  updatePdfOrderFromGrid();
-  refreshAll();
-  drawThumb(duplicate);
+  const finish = () => {
+    const duplicate = makeDuplicateData(source);
+    const card = makeCard(duplicate);
+    items.push(duplicate);
+    $('grid').insertBefore(card, source.el.nextSibling);
+    updatePdfOrderFromGrid();
+    refreshAll();
+    drawThumb(duplicate);
+    enforceRamBudget().catch(() => {});
+  };
+  // مسیر همیشگی: فایل در رم است و کپی بلافاصله ساخته می‌شود
+  if (source.blob) { finish(); return; }
+  // فایل روی دیسک است؛ اول به رم می‌آید تا نسخهٔ کپی هم تصویر داشته باشد
+  (async () => {
+    try {
+      await ensureItemBlob(source);
+      if (source.edited) await loadFromDisk(source.edited);
+    } catch (e) {
+      extAlert(e.message || 'ساخت نسخهٔ کپی ناموفق بود', { title: 'خطا در ساخت نسخهٔ کپی' });
+      return;
+    }
+    finish();
+  })();
 }
 // حذف واقعی مجموعه‌ای از کارت‌ها پس از تأیید؛ مشترک بین حذف تکی و حذف دسته‌جمعی
 function removeItemsFromGrid(targets) {
@@ -474,6 +572,10 @@ function removeItemsFromGrid(targets) {
   targets.forEach((it) => {
     if (it.el && it.el.parentNode) it.el.parentNode.removeChild(it.el);
     if (lastClicked === it.uid) lastClicked = null;
+    // نسخهٔ دیسکی تصویرهای حذف‌شده هم پاک شود تا فضای مرورگر بی‌دلیل پر نماند
+    for (const obj of [it, it.edited]) {
+      if (obj && obj.bankKey) { try { window.ItemBank.del(obj.bankKey); } catch { /* بی‌اهمیت */ } }
+    }
   });
   items = items.filter((item) => !remove.has(item));
   cleanupPageGroups();
@@ -630,7 +732,7 @@ function refreshCard(it, groupView = buildPageGroupView()) {
   else el.title = 'برای جابه‌جایی بکشید و روی لبهٔ کارت رها کنید؛ برای گروه‌بندی، روی وسط کارت دیگر رها کنید';
   if (it.state === 'ok') {
     if (spin && spin.parentNode) spin.parentNode.removeChild(spin);
-    meta.innerText = `${it.w}×${it.h} · ${fmtSize(it.blob.size)}`;
+    meta.innerText = `${it.w}×${it.h}` + (it.bytes ? ` · ${fmtSize(it.bytes)}` : '');
     meta.title = '';
   } else if (it.state === 'failed') {
     if (spin && spin.parentNode) spin.parentNode.removeChild(spin);
@@ -651,6 +753,9 @@ function refreshCard(it, groupView = buildPageGroupView()) {
 
 async function getDisplaySource(it) {
   const base = it.edited || it;
+  if (!(await loadFromDisk(base)) || !base.blob) {
+    throw new Error('تصویر در حافظهٔ موقت پیدا نشد؛ دوباره بارگیری کنید');
+  }
   const rect = it.cropRect;
   if (!rect) return base;
   const key = [rect.x, rect.y, rect.w, rect.h].join(':');
@@ -727,16 +832,24 @@ async function drawThumb(it) {
 
 async function loadOne(it, signal) {
   it.state = 'loading';
+  // اگر همین کارت قبلاً روی دیسک ذخیره شده بود، نسخهٔ قدیمی پاک شود تا فایل تازه جای آن بیاید
+  if (it.bankKey) {
+    try { await window.ItemBank.del(it.bankKey); } catch { /* بی‌اهمیت */ }
+    it.bankKey = null;
+  }
   const result = await fetchImageBlob(it.url, job.tabId, signal);
   if (!result.blob) { it.state = 'failed'; it.error = result.error; it.selected = false; refreshCard(it); return; }
   it.blob = result.blob;
+  it.bytes = result.blob.size || 0;
   try { await analyze(it); } catch (e) { it.info = null; it.error = e && e.message ? e.message : 'تحلیل تصویر ناموفق بود'; }
-  if (!it.info) { it.state = 'failed'; it.error = it.error || 'قالب یا ابعاد تصویر قابل‌خواندن نبود'; it.selected = false; it.blob = null; refreshCard(it); return; }
+  if (!it.info) { it.state = 'failed'; it.error = it.error || 'قالب یا ابعاد تصویر قابل‌خواندن نبود'; it.selected = false; it.blob = null; it.bytes = 0; refreshCard(it); return; }
   it.error = '';
   it.state = 'ok';
   it.selected = true;
   refreshCard(it);
-  drawThumb(it);
+  // پیش‌نمایش کوچک ساخته شود و بعد نوبت بررسی بودجهٔ حافظه است
+  await drawThumb(it);
+  await enforceRamBudget();
 }
 
 async function loadAll(list) {
@@ -867,7 +980,7 @@ async function receiveImportedPdf(token = pendingPdfImportToken) {
       const itemIndex = nextSourceIndex++;
       const item = {
         i: itemIndex, uid: nextItemUid++, url: '', pdfOrder: itemIndex + 1, pageGroup: null,
-        state: 'ok', selected: true, blob: page.blob,
+        state: 'ok', selected: true, blob: page.blob, bytes: page.blob ? page.blob.size : 0,
         info: { fmt: 'PNG', w: page.width, h: page.height, ok: true },
         w: page.width, h: page.height, error: '', edited: null, cropRect: null, cropCache: null, ocr: null,
         sourcePdf: page.fileName || session.fileName || 'document.pdf', sourcePdfPage: page.pageNumber
@@ -1377,7 +1490,6 @@ function groupCardsByDrop(dragged, targetItem) {
 // ---------- نمایش بزرگ، کپی و کراپ دستی ----------
 let lbUrl = null;
 async function openLightbox(it) {
-  if (!it.blob) return;
   try {
     const src = await getDisplaySource(it);
     lbItem = it;
@@ -1395,8 +1507,10 @@ function closeLightbox() {
   $('lightbox').classList.add('hidden');
   $('lbImg').removeAttribute('src');
   if (lbUrl) { URL.revokeObjectURL(lbUrl); lbUrl = null; }
+  const shown = lbItem;
   lbItem = null;
   document.body.style.overflow = '';
+  if (shown) releaseItemMemory(shown);
 }
 
 async function copyLightboxImage() {
@@ -1541,12 +1655,22 @@ function cropSnapshot(rect) {
 function isCropDirty() {
   return cropSnapshot(cropRectDraft) !== cropInitialSnapshot;
 }
-async function openCropper(it) {
-  if (!it || !it.blob) return;
+function openCropper(it) {
+  if (!it) return;
+  const base = it.edited || it;
+  if (base.blob) { showCropper(it, base); return; }
+  loadFromDisk(base).then(() => {
+    if (!base.blob) {
+      extAlert('تصویر در حافظهٔ موقت پیدا نشد؛ دوباره بارگیری کنید', { title: 'خطا در بازکردن برش' });
+      return;
+    }
+    showCropper(it, base);
+  }).catch((e) => extAlert(e.message || 'بازکردن برش ناموفق بود', { title: 'خطا در بازکردن برش' }));
+}
+function showCropper(it, base) {
   cropItem = it;
   cropRectDraft = it.cropRect ? { ...it.cropRect } : null;
   cropInitialSnapshot = cropSnapshot(cropRectDraft);
-  const base = it.edited || it;
   if (cropObjectUrl) URL.revokeObjectURL(cropObjectUrl);
   cropObjectUrl = URL.createObjectURL(base.blob);
   $('cropImg').src = cropObjectUrl;
@@ -1561,8 +1685,10 @@ function closeCropper() {
   $('cropImg').removeAttribute('src');
   $('cropSelection').style.display = 'none';
   if (cropObjectUrl) { URL.revokeObjectURL(cropObjectUrl); cropObjectUrl = null; }
+  const shown = cropItem;
   cropItem = null; cropDragStart = null; cropInitialSnapshot = 'null';
   document.body.style.overflow = '';
+  if (shown) releaseItemMemory(shown);
 }
 function applyCrop() {
   if (!cropItem) return;
@@ -1725,17 +1851,23 @@ async function decodeSlices(it, maxSrcH) {
 }
 
 async function prepare(it, r) {
-  const src = await getDisplaySource(it);
-  // در نسبت‌های بسیار بزرگ، مقدار صفر باعث حلقهٔ بی‌پایان decodeSlices می‌شد؛ حداقل یک پیکسل کافی است.
-  const rawMax = Math.max(1, Math.floor(PdfBuilder.SAFE_PT / Math.max(r, 1e-6)));
-  const inf = src.info;
-  const key = it.pdfKey || it.uid || it.i;
-  // فایل JPEG/PNG بدون هیچ فشرده‌سازی مجدد
-  if (inf && inf.ok && inf.h <= rawMax) {
-    const u8 = new Uint8Array(await src.blob.arrayBuffer());
-    return [{ data: u8, fmt: inf.fmt, w: inf.w, h: inf.h, alias: `i${key}` }];
+  // فایل همان لحظه از دیسک (یا رم) خوانده می‌شود تا همهٔ کتاب هم‌زمان در حافظه نباشد
+  const source = it.src || it;
+  const src = await getDisplaySource(source);
+  try {
+    // در نسبت‌های بسیار بزرگ، مقدار صفر باعث حلقهٔ بی‌پایان decodeSlices می‌شد؛ حداقل یک پیکسل کافی است.
+    const rawMax = Math.max(1, Math.floor(PdfBuilder.SAFE_PT / Math.max(r, 1e-6)));
+    const inf = src.info;
+    const key = it.pdfKey || it.uid || it.i;
+    // فایل JPEG/PNG بدون هیچ فشرده‌سازی مجدد
+    if (inf && inf.ok && inf.h <= rawMax) {
+      const u8 = new Uint8Array(await src.blob.arrayBuffer());
+      return [{ data: u8, fmt: inf.fmt, w: inf.w, h: inf.h, alias: `i${key}` }];
+    }
+    return await decodeSlices({ i: key, pdfKey: key, blob: src.blob, info: src.info }, Math.max(1, Math.min(rawMax, MAX_CANVAS_H)));
+  } finally {
+    await releaseItemMemory(source);
   }
-  return decodeSlices({ i: key, pdfKey: key, blob: src.blob, info: src.info }, Math.max(1, Math.min(rawMax, MAX_CANVAS_H)));
 }
 
 async function fallback(seg) {
@@ -1755,7 +1887,7 @@ async function fallback(seg) {
 }
 
 async function composeVertically(group, pageKey) {
-  const sources = await Promise.all(group.map(getDisplaySource));
+  const sources = await Promise.all(group.map((member) => getDisplaySource(member.src || member)));
   const targetWidths = sources.map((src) => src.w);
   const maxW = Math.max(...targetWidths);
   const rawHeights = sources.map((src, i) => src.h * targetWidths[i] / src.w);
@@ -1780,16 +1912,34 @@ async function composeVertically(group, pageKey) {
       finally { bmp.close(); }
       y += heights[k];
     }
+    // فایل‌های اعضای گروه پس از ترکیب آزاد می‌شوند (نسخهٔ روی دیسکشان باقی می‌ماند)
+    for (const member of group) await releaseItemMemory(member.src || member);
     blob = await canvasToBlob(cv, 'image/png');
   } finally {
     cv.width = cv.height = 0;
   }
   const headBlob = typeof blob.slice === 'function' ? blob.slice(0, 64) : blob;
   return {
-    i: group[0].i, pdfKey: pageKey, pageOrder: Math.min(...group.map((it) => it.pdfOrder || it.i + 1)),
+    i: group[0].i, uid: `page-${pageKey}`, pdfKey: pageKey, pageOrder: Math.min(...group.map((it) => it.pdfOrder || it.i + 1)),
     sequence: Math.min(...group.map((it) => it.sequence)), blob, w, h,
     info: sniff(new Uint8Array(await headBlob.arrayBuffer()))
   };
+}
+
+// ابعاد نهایی تصویر بدون خواندن فایل؛ برش و نسخهٔ ترجمه‌شده هم حساب می‌شوند
+function displayDimensions(it) {
+  const base = it.edited || it;
+  const bw = Number(base && base.w) || Number(it.w) || 0;
+  const bh = Number(base && base.h) || Number(it.h) || 0;
+  const rect = it.cropRect;
+  if (!rect || !bw || !bh) return { w: bw, h: bh };
+  return { w: Math.max(1, Math.round(rect.w * bw)), h: Math.max(1, Math.round(rect.h * bh)) };
+}
+function displayInfo(it) { const base = it.edited || it; return (base && base.info) || it.info || null; }
+
+// فقط اطلاعات چیدمان نگه داشته می‌شود؛ خود فایل هنگام ساخت صفحه خوانده و آزاد می‌شود
+async function parkComposed(page) {
+  if (bankReady() && ramUsedBytes() > ramBudgetBytes) await moveToDisk('page', page, page);
 }
 
 async function makePdfItems(selected, twoPerPage) {
@@ -1797,9 +1947,9 @@ async function makePdfItems(selected, twoPerPage) {
   const expanded = [];
   for (const it of selected) {
     if (jobCancelRequested) break;
-    const source = await getDisplaySource(it);
+    const dims = displayDimensions(it);
     expanded.push({
-      ...it, blob: source.blob, info: source.info, w: source.w, h: source.h,
+      ...it, blob: null, src: it, info: displayInfo(it), w: dims.w, h: dims.h,
       edited: null, cropRect: null, cropCache: null,
       pdfKey: `image_${it.uid ?? it.i}`, sequence: sequence++, pageOrder: it.pdfOrder || it.i + 1
     });
@@ -1817,12 +1967,20 @@ async function makePdfItems(selected, twoPerPage) {
   for (const [groupId, members] of groups) {
     if (jobCancelRequested) break;
     members.sort((a, b) => a.sequence - b.sequence);
-    pages.push(members.length > 1 ? await composeVertically(members, `group_${groupId}`) : members[0]);
+    if (members.length > 1) {
+      const composed = await composeVertically(members, `group_${groupId}`);
+      pages.push(composed);
+      await parkComposed(composed);
+    } else pages.push(members[0]);
   }
   const chunkSize = twoPerPage ? 2 : 1;
   for (let i = 0; i < ungrouped.length && !jobCancelRequested; i += chunkSize) {
     const chunk = ungrouped.slice(i, i + chunkSize);
-    pages.push(chunk.length > 1 ? await composeVertically(chunk, `pair_${chunk[0].sequence}`) : chunk[0]);
+    if (chunk.length > 1) {
+      const composed = await composeVertically(chunk, `pair_${chunk[0].sequence}`);
+      pages.push(composed);
+      await parkComposed(composed);
+    } else pages.push(chunk[0]);
   }
   if (jobCancelRequested) return [];
   // Group IDs only define membership; PDF page order always follows the earliest card position.
@@ -2093,6 +2251,8 @@ async function onSaveImages() {
         console.warn('ذخیرهٔ تصویر ناموفق', base, e);
         errors.push(`${base}.${ext}: ${e && e.message ? e.message : e}`);
       }
+      // فایل این تصویر دیگر لازم نیست؛ اگر روی دیسک است از رم آزاد شود
+      await releaseItemMemory(it);
       $('sPages').innerText = saved;
       $('sSize').innerText = (bytes / 1048576).toFixed(1);
       $('progressBar').style.width = Math.round(((k + 1) / sel.length) * 100) + '%';
@@ -2343,6 +2503,8 @@ async function main() {
   pageProfileKey = makePageProfileKey(job.pageUrl || '');
   await checkSavedPageProfile();
   if (job.pageUrl) await setRefererRule(job.pageUrl);
+  // بازماندهٔ تب‌های قبلی (که بسته شده‌اند) پاک شود؛ فقط فایل‌های همین نشست می‌مانند
+  if (bankReady()) { try { await window.ItemBank.purgeExcept(SESSION_TAG); } catch { /* بی‌اهمیت */ } }
 
   const grid = $('grid');
   grid.addEventListener('dragover', (ev) => {
@@ -2524,11 +2686,19 @@ async function main() {
     outlineObserver.observe(document.querySelector('.wrap'));
   }
   window.addEventListener('resize', () => drawGroupOutlines());
-  window.addEventListener('pagehide', () => { chrome.storage.local.remove(jobKey); clearRefererRule(); });
+  window.addEventListener('pagehide', () => {
+    chrome.storage.local.remove(jobKey);
+    clearRefererRule();
+    // نسخهٔ دیسکی این تب پاک شود تا فضای مرورگر برای کتاب بعدی آزاد بماند
+    try { window.ItemBank.clear(); } catch { /* بی‌اهمیت */ }
+  });
 
   await loadAll(items);
   if (standalonePdfWorkspace) await openPdfImportTab();
 }
+
+// قلاب تست: بودجهٔ حافظه را از بیرون تنظیم می‌کند (tests/test-dom.js)
+window.__hasayaSetRamBudget = setRamBudget;
 
 main().catch((e) => {
   console.error(e);
