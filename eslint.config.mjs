@@ -1,4 +1,10 @@
 export default [
+  // A bare `ignores` entry is global: it stops eslint from even *opening* these
+  // trees. Without it `npx eslint .` walks .venv/ (Python packages ship .js
+  // bundles) and reports errors for code this project does not own.
+  {
+    ignores: ['.venv/**', 'node_modules/**', 'python_app/.venv/**', '.arena/**', 'htmlcov/**', 'dist/**', 'build/**'],
+  },
   {
     files: ['**/*.js'],
     ignores: ['node_modules/**', 'tests/**', 'debug*.js', '**/vendor/**', 'python_app/**', '.venv/**', 'python_app/.venv/**'],

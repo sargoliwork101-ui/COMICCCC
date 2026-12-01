@@ -2005,10 +2005,27 @@ function check(name, condition, detail = null) {
       $('grid').querySelectorAll('.approval-stamp').length === 2,
     );
 
-    const longHeaderName = 'کتاب / Switch-mode power supplies ' .repeat(40);
-    vm.runInContext('syncEditorApprovalHeader({name: ' + JSON.stringify(longHeaderName) + ', approved: true})', context);
-    check('long editor names remain complete in text and tooltip without changing project name',
-      $('editorTitle').textContent.includes(longHeaderName) && $('editorTitle').title === $('editorTitle').textContent);
+    check('the editor header names the page by number, not by file name',
+      /^ویرایش — صفحهٔ \d+ از \d+/.test($('editorTitle').textContent)
+      && !$('editorTitle').textContent.includes('.png'));
+
+    {
+      // The long file name must not be lost just because the header stopped
+      // showing it: it has to be reachable in the tooltip.
+      const longHeaderName = 'کتاب / Switch-mode power supplies ' .repeat(40);
+      vm.runInContext('syncEditorApprovalHeader({name: ' + JSON.stringify(longHeaderName) + ', approved: true})', context);
+      check('the file name survives in the tooltip even when the header shows a number',
+        $('editorTitle').textContent.includes('صفحهٔ')
+        && !$('editorTitle').textContent.includes(longHeaderName)
+        && $('editorTitle').title.includes(longHeaderName));
+    }
+
+    {
+      // 1-based and total-aware: page two of three must say exactly that.
+      const label = vm.runInContext('editorPageLabel(state.project.images[1])', context);
+      check('the page label is 1-based and reports the total',
+        label === `صفحهٔ 2 از ${vm.runInContext('state.project.images.length', context)}`);
+    }
 
     // Editor #editorCancel discards edits made during session (even after scheduleSave/auto-save!) and restores previous state
     await vm.runInContext("openEditor('img1')", context);

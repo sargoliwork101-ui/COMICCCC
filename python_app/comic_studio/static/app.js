@@ -6078,11 +6078,25 @@ async function saveAiSettings(options = {}) {
 
 // ---------- Full-page translation editor ----------
 function editorItem() { return state.project?.images.find((item) => item.id === state.editorId); }
+function editorPageLabel(item = editorItem()) {
+  const pages = state.project?.images || [];
+  const index = item ? pages.findIndex((page) => page.id === item.id) : -1;
+  if (index >= 0) return `صفحهٔ ${index + 1} از ${pages.length}`;
+  // Not (yet) a member of the list — e.g. a page being added, or a caller that
+  // passed a plain object. Never leave the header blank or half-written.
+  return pages.length ? 'صفحهٔ نامشخص' : 'صفحهٔ ۱ از ۱';
+}
 function syncEditorApprovalHeader(item = editorItem()) {
   if (!item) return;
-  const title = `ویرایش — ${item.name}${item.approved ? ' (✓ تأییدشده)' : ''}`;
+  // The header names the page by its position, not its file name: numbers stay
+  // short when forty files are open, and "صفحهٔ ۲ از ۳" says where you are in a
+  // way "scan_0432_final_v2.png" never could. The file name still rides along
+  // in the tooltip (and the dialog keeps it in #editorTitle.title) so the
+  // original is never lost.
+  const label = editorPageLabel(item);
+  const title = `ویرایش — ${label}${item.approved ? ' (✓ تأییدشده)' : ''}`;
   $('editorTitle').textContent = title;
-  $('editorTitle').title = title;
+  $('editorTitle').title = `${label} · ${item.name}${item.approved ? ' (✓ تأییدشده)' : ''}`;
   $('editorUnapproveBtn')?.classList.toggle('hidden', !item.approved);
 }
 function readProjectImageDrafts(projectId, imageId) {
