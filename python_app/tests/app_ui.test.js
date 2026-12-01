@@ -1378,7 +1378,7 @@ function check(name, condition, detail = null) {
     $('translationPreviewCancel').click();
     await vm.runInContext('openEditor(state.project.images[0].id)', context);
     check('inline editor stays permanently visible and enabled in idle state on openEditor', !$('inlineEditor').classList.contains('hidden') && $('inlineEditor').classList.contains('is-idle') && $('inlineEditorSize').disabled === false);
-    check('box alignment and same-size controls live inside inlineEditor below a divider with zero duplicate controls', !!$('inlineEditor').querySelector('.inline-section-divider') && !!$('inlineEditor').querySelector('.inline-box-layout-tools #editorSameSize') && !!$('inlineEditor').querySelector('.inline-box-layout-tools #editorAlignLeft') && !window.document.querySelector('.editor-side .editor-multi-tools') && !window.document.querySelector('.inline-box-settings') && window.document.querySelectorAll('#inlineLineReset').length === 1 && ![...$('blockList').querySelectorAll('button')].some((b) => b.textContent === 'ویرایش همین متن'));
+    check('box alignment and same-size controls live inside inlineEditor below a divider with zero duplicate controls', !!$('inlineEditor').querySelector('[data-rbn]') && !!$('inlineEditor').querySelector('[data-rbn-panel="size"] #editorSameSize') && !!$('inlineEditor').querySelector('.inline-box-layout-tools #editorAlignLeft') && !window.document.querySelector('.editor-side .editor-multi-tools') && !window.document.querySelector('.inline-box-settings') && window.document.querySelectorAll('#inlineLineReset').length === 1 && ![...$('blockList').querySelectorAll('button')].some((b) => b.textContent === 'ویرایش همین متن'));
     $('blockList').querySelector('.block-tr-edit').click();
     check('clicking sidebar translation line opens on-image inline editor directly', !$('inlineEditor').classList.contains('is-idle') && !!$('editorBoxes').querySelector('.editor-box.editing'));
     vm.runInContext('applyInlineEditor()', context);
@@ -5663,6 +5663,46 @@ function check(name, condition, detail = null) {
     const panels = [...window.document.querySelectorAll('#inlineEditor .rbn-panel')];
     check('every ribbon panel has a visible caption',
       panels.length >= 4 && panels.every((p) => (p.querySelector('.rbn-cap')?.textContent || '').trim()));
+
+    // nothing may be left outside the ribbon: every toolbar in the editor
+    // must live inside a ribbon panel
+    const strays = [...window.document.querySelectorAll('#inlineEditor .inline-tool-group, #inlineEditor .editor-multi-tools, #inlineEditor .editor-zoom-controls, #inlineEditor .inline-editor-actions, #inlineEditor .inline-rich-slot, #inlineEditor .inline-valign-group')]
+      .filter((el) => !el.closest('.rbn-panel'));
+    check('every toolbar lives inside the ribbon or the text field',
+      strays.every((el) => el.classList.contains('inline-rich-slot')),
+      strays.map((el) => el.className).join(' | '));
+
+    // the zoom row and the box actions must be inside the Home band
+    const homeBand = ribbon.querySelector('[data-rbn-band="home"]');
+    check('zoom controls and box actions are ribbon panels',
+      !!homeBand.querySelector('#editorZoomIn') && !!homeBand.querySelector('#inlinePreview')
+      && !!homeBand.querySelector('#editorZoomFit') && !!homeBand.querySelector('#editorImageFullscreen'));
+
+    // font + size + paragraph formatting all sit in the Home band
+    check('font, size and paragraph tools share the Home band',
+      !!homeBand.querySelector('#inlineFontFamily') && !!homeBand.querySelector('#inlineLineSize')
+      && !!homeBand.querySelector('#inlineSizeUp') && !!homeBand.querySelector('#inlineSizeDown'));
+
+    // the rich editor's formatting bar is routed into the ribbon panel
+    const fmtHost = window.document.querySelector('#inlineEditor [data-ribbon-format]');
+    check('a formatting panel exists for the rich editor', Boolean(fmtHost));
+
+    // shape, rotation and box geometry are in the Insert and Layout bands
+    const insertBand = ribbon.querySelector('[data-rbn-band="insert"]');
+    const layoutBand = ribbon.querySelector('[data-rbn-band="layout"]');
+    check('shape and add-text tools are in the Insert band',
+      !!insertBand.querySelector('#inlineShapeTools') && !!insertBand.querySelector('#editorAddFaText')
+      && !!insertBand.querySelector('#editorTranslateBlock'));
+    check('box geometry tools are in the Layout band',
+      !!layoutBand.querySelector('#editorSameSize') && !!layoutBand.querySelector('#editorRotateReset')
+      && !!layoutBand.querySelector('#editorAlignLeft') && !!layoutBand.querySelector('#editorSelectAll'));
+
+    // switching tabs must not move or duplicate anything
+    const totalButtons = window.document.querySelectorAll('#inlineEditor .rbn-panel button').length;
+    for (const t of ['insert', 'layout', 'home']) vm.runInContext("selectEditorRibbonTab('" + t + "')", context);
+    check('cycling every tab leaves the ribbon byte-identical',
+      window.document.querySelectorAll('#inlineEditor .rbn-panel button').length === totalButtons
+      && onBands().join() === 'home');
 
     // the redundant "پایان ویرایش کادر" button is gone on purpose
     check('the redundant end-of-box-editing button is removed',

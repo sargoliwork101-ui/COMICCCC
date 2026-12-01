@@ -24,7 +24,16 @@
     const row1 = document.createElement('div'); row1.className = 'classic-row'; toolbar.append(row1);
     const source = document.createElement('textarea'); source.className = 'classic-source'; source.setAttribute('aria-label', 'کد HTML'); source.hidden = true;
     const status = document.createElement('div'); status.className = 'classic-status'; status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
-    shell.prepend(tabs, toolbar); shell.append(source, status);
+    // Inside the office ribbon the Visual/Text tabs + formatting buttons belong
+    // to the "قالب‌بندی" panel, not to a strip above the text field.
+    const ribbonHost = found.closest('#inlineEditor')?.querySelector('[data-ribbon-format]');
+    if (ribbonHost) {
+      ribbonHost.append(tabs, toolbar);
+      tabs.classList.add('in-ribbon'); toolbar.classList.add('in-ribbon');
+    } else {
+      shell.prepend(tabs, toolbar);
+    }
+    shell.append(source, status);
     let mode = 'visual', savedRange = null, plainPaste = false, plainMode = false, currentKey = options.autosaveKey || '', base = '', dirty = false, timer = null;
     const listeners = new Set(); if (typeof options.onChange === 'function') listeners.add(options.onChange);
     function remember() { const sel = window.getSelection(); if (sel?.rangeCount && field.contains(sel.anchorNode) && field.contains(sel.focusNode)) savedRange = sel.getRangeAt(0).cloneRange(); }
