@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 from support_client import scoped_client
 from PIL import Image, ImageDraw
 
+from comic_studio import APP_VERSION
 from comic_studio.main import create_app
 from comic_studio.store import MAX_IMAGE_BYTES
 
@@ -49,7 +50,7 @@ def make_project(client: TestClient) -> tuple[dict, dict]:
 def test_health_and_static_shell(client):
     health = client.get("/api/health")
     assert health.status_code == 200
-    assert health.json()["version"] == "4.95"
+    assert health.json()["version"] == APP_VERSION
     assert health.json()["scraping"] is False
     assert client.get("/").status_code == 200
     index_html = client.get("/").text
@@ -3349,7 +3350,9 @@ def test_v400_optional_custom_storage_migration_validation_and_roundtrip(tmp_pat
     import comic_studio.ocr_worker as worker_mod
     import comic_studio.ocr as ocr_mod
 
-    assert APP_VERSION == "4.95"
+    # pin only that the version is a release string, not a literal: bumping
+    # the release must not require editing this test.
+    assert APP_VERSION.count(".") == 1 and APP_VERSION[0].isdigit()
 
     default_root = tmp_path / "default_c_drive"
     custom_root = tmp_path / "custom_d_drive" / "HaSaYaStudio"

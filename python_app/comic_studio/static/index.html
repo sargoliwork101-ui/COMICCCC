@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>HaSaYa Studio</title>
-  <link rel="stylesheet" href="/style.css?v=4.95">
-  <link rel="stylesheet" href="/rich-editor.css?v=4.95">
+  <link rel="stylesheet" href="/style.css?v=4.96">
+  <link rel="stylesheet" href="/rich-editor.css?v=4.96">
 </head>
 <body>
   <header class="topbar">
@@ -664,8 +664,8 @@
       <div class="editor-head-actions">
         <div class="editor-head-group ehg-view" role="group" aria-label="پیش‌نمایش و بازنشانی تصویر">
           <span class="editor-head-label">نمایش</span>
-          <button id="editorWatermarkBtn" class="bt" type="button" title="افزودن یا ویرایش واترمارک متنی و لوگو روی همین صفحه"><svg class="btn-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12h6"/><path d="M12 9v6"/></svg><span>واترمارک صفحه</span></button>
-          <button id="editorApply" class="bt" type="button" title="به‌روزرسانی پیش‌نمایش نهایی تصویر"><svg class="btn-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-15.5-6.36L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 15.5 6.36L21 16"/><path d="M16 16h5v5"/></svg><span>پیش‌نمایش</span></button>
+          
+          
           <button id="editorRevert" class="bt danger" type="button" title="بازگشت به تصویر اصلی بدون لایهٔ متن"><svg class="btn-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg><span>تصویر اصلی</span></button>
         </div>
         <div class="editor-head-group ehg-finish" role="group" aria-label="ذخیره، تأیید و خروج از ویرایشگر">
@@ -685,11 +685,17 @@
           
         </div>
         
-        <div class="rbn" data-rbn>
+        
+        
+        
+        <div class="rbn is-pinned is-open" data-rbn>
   <div class="rbn-tabs" role="tablist">
 <button class="rbn-tab" role="tab" type="button" aria-selected="true" data-rbn-tab="home">خانه</button>
 <button class="rbn-tab" role="tab" type="button" aria-selected="false" data-rbn-tab="insert">درج</button>
 <button class="rbn-tab" role="tab" type="button" aria-selected="false" data-rbn-tab="layout">چیدمان</button>
+<span class="rbn-tabs-spacer"></span>
+<button class="rbn-mini" type="button" data-rbn-pin aria-pressed="true" title="سنجاق باز است (کلیک: جمع کردن نوار)"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 3h6l-1 7 3 3v2H7v-2l3-3z"/></svg></button>
+<button class="rbn-mini" type="button" data-rbn-collapse aria-expanded="true" title="جمع کردن نوار (فقط زبانه‌ها بمانند)"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
 </div>
 <div class="rbn-band is-on" data-rbn-band="home"><div class="rbn-panel"><div class="rbn-body"><div id="inlineLineTools" class="inline-tool-group inline-line-tools" role="group" aria-label="تنظیم فونت و اندازهٔ متن">
             <label class="inline-font-label" title="انتخاب فونت کادر یا بخش انتخاب‌شدهٔ متن"><span>فونت</span><select id="inlineFontFamily" aria-label="فونت متن روی تصویر"><option value="Vazirmatn">وزیرمتن</option><option value="Tahoma">تاهوما</option><option value="Segoe UI">مدرن (Segoe)</option><option value="Arial">آریال (Arial)</option><option value="Times New Roman">کتابی (Times)</option><option value="Impact">تیتر کمیک (Impact)</option><option value="Comic Sans MS">فانتزی (Comic)</option><option value="Courier New">ماشین‌تحریر (Mono)</option></select></label>
@@ -730,7 +736,7 @@
             
             <label class="shape-tool-field" title="رنگ و حالت پس‌زمینهٔ کادر"><span>زمینه</span><select id="editorBoxBg" aria-label="پس‌زمینهٔ کادر انتخاب‌شده"><option value="auto">خودکار</option><option value="white">سفید</option><option value="black">مشکی</option><option value="none">شفاف</option><option value="custom">رنگ دلخواه</option></select></label>
             <input id="editorBoxBgColor" class="shape-bg-color hidden" type="color" value="#ffffff" title="انتخاب رنگ دلخواه پس‌زمینهٔ کادر" aria-label="رنگ دلخواه پس‌زمینهٔ کادر">
-          </div></div><div class="rbn-cap">شکل</div></div></div>
+          </div></div><div class="rbn-cap">شکل</div></div><div class="rbn-panel"><div class="rbn-body"><button id="editorWatermarkBtn" class="bt" type="button" title="افزودن یا ویرایش واترمارک متنی و لوگو روی همین صفحه"><svg class="btn-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12h6"/><path d="M12 9v6"/></svg><span>واترمارک صفحه</span></button></div><div class="rbn-cap">واترمارک</div></div></div>
 <div class="rbn-band" data-rbn-band="layout"><div class="rbn-panel" data-rbn-panel="size"><div class="rbn-body"><button id="editorSameSize" class="bt" type="button" title="عرض و ارتفاع همهٔ کادرهای انتخاب‌شده برابر اولین انتخاب؛ مرکز هر کادر تا حد امکان حفظ می‌شود"><svg class="btn-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="8" height="12" rx="1.5"/><rect x="13" y="6" width="8" height="12" rx="1.5"/><path d="M7 10h0"/><path d="M17 10h0"/></svg><span>هم‌اندازه با اولی</span></button></div><div class="rbn-cap">ابعاد کادر</div></div><div class="rbn-panel"><div class="rbn-body"><button id="editorRotateReset" class="bt" type="button" title="بازنشانی زاویهٔ چرخش کادر به ۰ درجه"><svg class="btn-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg><span>۰°</span></button></div><div class="rbn-cap">چرخش</div></div><div class="rbn-panel"><div class="rbn-body"><div class="editor-multi-tools inline-box-layout-tools" role="group" aria-label="انتخاب، هم‌اندازه‌سازی و تراز گروهی کادرها">
             <div class="box-sub-group bsg-select" role="group" aria-label="انتخاب کادرهای صفحه">
               <span class="box-capsule-title">انتخاب</span>
@@ -764,6 +770,12 @@
           <div class="inline-rich-slot">
             <div id="inlineEditorField" class="inline-editor-field" contenteditable="true" role="textbox" aria-multiline="true" aria-label="متن انتخاب‌شده"></div>
           </div>
+        
+          
+        
+          
+        
+          
         
           
         
@@ -1101,14 +1113,14 @@
     </div>
   </div>
   <div id="toast" role="status" popover="manual"></div>
-<script src="/typeset.js?v=4.95"></script>
-<script src="/groups.js?v=4.95"></script>
-<script src="/rich-sanitize.js?v=4.95"></script>
-<script src="/rich-editor.js?v=4.95"></script>
-<script src="/inline-edit-session.js?v=4.95"></script>
-<script src="/help-guide.js?v=4.95"></script>
-<script src="/document-enhancement.js?v=4.95"></script>
-<script src="/ocr-profiles.js?v=4.95"></script>
-<script src="/app.js?v=4.95"></script>
+<script src="/typeset.js?v=4.96"></script>
+<script src="/groups.js?v=4.96"></script>
+<script src="/rich-sanitize.js?v=4.96"></script>
+<script src="/rich-editor.js?v=4.96"></script>
+<script src="/inline-edit-session.js?v=4.96"></script>
+<script src="/help-guide.js?v=4.96"></script>
+<script src="/document-enhancement.js?v=4.96"></script>
+<script src="/ocr-profiles.js?v=4.96"></script>
+<script src="/app.js?v=4.96"></script>
 </body>
 </html>

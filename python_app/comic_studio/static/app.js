@@ -6605,6 +6605,15 @@ const EDITOR_ICON_TOOLBAR_KEY = 'hasaya.editorIconToolbar';
 function selectEditorRibbonTab(key) {
   const ribbon = document.querySelector('#inlineEditor [data-rbn]');
   if (!ribbon) return false;
+  // Like Office: clicking a tab in the rolled-up state pops it open, and
+  // clicking the tab that is already showing rolls it back up.
+  if (!ribbon.classList.contains('is-open')) {
+    ribbon.classList.add('is-open');
+  } else if (ribbon.dataset.rbnActive === key) {
+    const open = toggleEditorRibbon();
+    if (!open) { ribbon.dataset.rbnActive = ''; return true; }
+  }
+  ribbon.dataset.rbnActive = key;
   const known = [...ribbon.querySelectorAll('[data-rbn-tab]')].some((tab) => tab.dataset.rbnTab === key);
   // An unknown key must never blank the ribbon: it would hide every band and
   // leave the user with an empty toolbar and no way back except a reload.
@@ -6616,6 +6625,40 @@ function selectEditorRibbonTab(key) {
     band.classList.toggle('is-on', band.dataset.rbnBand === key);
   });
   return true;
+}
+
+// Office-style ribbon controls: a pin keeps the ribbon expanded, the collapse
+// button rolls it up to just the tab strip so the canvas gets the height back.
+const EDITOR_RIBBON_PIN_KEY = 'hasaya.editorRibbonPinned';
+
+function editorRibbonPinned() {
+  try { return localStorage.getItem(EDITOR_RIBBON_PIN_KEY) !== '0'; } catch (error) { return true; }
+}
+
+function setEditorRibbonPinned(pinned) {
+  const ribbon = document.querySelector('#inlineEditor [data-rbn]');
+  if (!ribbon) return false;
+  ribbon.classList.toggle('is-pinned', pinned);
+  if (!pinned) ribbon.classList.remove('is-open');   // unpinning also rolls it up
+  const btn = ribbon.querySelector('[data-rbn-pin]');
+  if (btn) {
+    btn.setAttribute('aria-pressed', pinned ? 'true' : 'false');
+    btn.title = pinned ? 'سنجاق باز است (کلیک: جمع کردن نوار)' : 'سنجاق بسته است (کلیک: باز نگه‌داشتن نوار)';
+  }
+  try { localStorage.setItem(EDITOR_RIBBON_PIN_KEY, pinned ? '1' : '0'); } catch (error) { /* private mode */ }
+  return true;
+}
+
+function toggleEditorRibbon() {
+  const ribbon = document.querySelector('#inlineEditor [data-rbn]');
+  if (!ribbon) return false;
+  const open = ribbon.classList.toggle('is-open');
+  const btn = ribbon.querySelector('[data-rbn-collapse]');
+  if (btn) {
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    btn.title = open ? 'جمع کردن نوار (فقط زبانه‌ها بمانند)' : 'باز کردن نوار ابزار';
+  }
+  return open;
 }
 
 function editorToolbarPrefersIcons() {
@@ -10569,7 +10612,9 @@ function bindEvents() {
   $('editorMergeText').addEventListener('click', mergeSelectedText); $('editorSplitText').addEventListener('click', splitSelectedText);
   $('editorSameSize').addEventListener('click', sameSizeSelectedBoxes);
   [['editorAlignLeft', 'left'], ['editorAlignCenter', 'center'], ['editorAlignRight', 'right'], ['editorAlignTop', 'top'], ['editorAlignMiddle', 'middle'], ['editorAlignBottom', 'bottom']].forEach(([id, direction]) => $(id).addEventListener('click', () => alignSelectedBoxes(direction)));
-  $('editorApply').addEventListener('click', () => applyEditor().catch((error) => toast(error.message, true)));
+  // The standalone «پیش‌نمایش» button was removed: inlinePreview already shows
+  // the result live, so this is kept only for older cached markup.
+  $('editorApply')?.addEventListener('click', () => applyEditor().catch((error) => toast(error.message, true)));
   $('editorClose').addEventListener('click', () => closeEditor(false).catch((error) => toast(error.message, true)));
   $('editorApproveClose')?.addEventListener('click', () => closeEditor(true).catch((error) => toast(error.message, true)));
   $('editorCancel')?.addEventListener('click', () => cancelEditor().catch((error) => toast(error.message, true)));
@@ -10588,9 +10633,17 @@ function bindEvents() {
   // The handler stays guarded so old cached markup cannot throw.
   $('inlineEditorApply')?.addEventListener('click', applyInlineEditor);
   document.querySelector('#inlineEditor [data-rbn]')?.addEventListener('click', (event) => {
+    const pin = event.target.closest('[data-rbn-pin]');
+    if (pin) { setEditorRibbonPinned(pin.getAttribute('aria-pressed') !== 'true'); return; }
+    const collapse = event.target.closest('[data-rbn-collapse]');
+    if (collapse) { toggleEditorRibbon(); return; }
     const tab = event.target.closest('[data-rbn-tab]');
     if (tab) selectEditorRibbonTab(tab.dataset.rbnTab);
   });
+  // restore the saved pin state on load
+  setEditorRibbonPinned(editorRibbonPinned());
+  if (editorRibbonPinned()) document.querySelector('#inlineEditor [data-rbn]')?.classList.add('is-open');
+  else toggleEditorRibbon();
   $('inlinePreview').addEventListener('mousedown', (event) => event.preventDefault());
   $('inlinePreview').addEventListener('click', () => setInlineOutputPreview(inlineDraft ? !inlineDraft.showOutput : undefined));
   $('inlineEditorCancel').addEventListener('click', () => closeInlineEditor(true));

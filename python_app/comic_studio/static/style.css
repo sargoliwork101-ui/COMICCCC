@@ -25,6 +25,18 @@ body.light{color-scheme:light;--bg:#f3f4f8;--surface:#fff;--surface-2:#f0f1f6;--
   border-bottom:1px solid var(--surface);color:var(--a2);font-weight:700;
   margin-bottom:-1px;padding-bottom:6px}
 .rbn-band{display:none;align-items:stretch;padding:6px 7px 0;flex-wrap:wrap;gap:0}
+/* The active band shows only while the ribbon is open. Rolled up, just the
+   tab strip stays visible so the canvas gets its height back. */
+.rbn.is-open .rbn-band.is-on{display:flex}
+.rbn-tabs-spacer{flex:1}
+.rbn-mini{width:24px;height:22px;min-width:24px;padding:0;border:1px solid transparent;
+  border-radius:4px;background:transparent;color:var(--muted);cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;margin:0 0 2px 2px;
+  transition:background .12s,color .12s}
+.rbn-mini:hover{background:var(--surface-2);color:var(--text);border-color:var(--line)}
+.rbn-mini[aria-pressed="true"]{color:var(--a2);background:var(--surface-2)}
+.rbn:not(.is-open) [data-rbn-collapse] svg{transform:rotate(180deg)}
+.rbn-mini svg{transition:transform .15s}
 .rbn-band.is-on{display:flex}
 .rbn-panel{display:flex;flex-direction:column;padding:0 7px;flex:none;max-width:100%;
   border-inline-start:1px solid var(--line-2)}

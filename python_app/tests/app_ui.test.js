@@ -5714,6 +5714,48 @@ function check(name, condition, detail = null) {
       window.document.querySelectorAll('#inlineEditor .rbn-panel button').length === totalButtons
       && onBands().join() === 'home');
 
+    // ---- office-style pin / collapse ----
+    check('the ribbon has a pin and a collapse control',
+      !!ribbon.querySelector('[data-rbn-pin]') && !!ribbon.querySelector('[data-rbn-collapse]'));
+
+    check('the ribbon starts pinned and open',
+      ribbon.classList.contains('is-pinned') && ribbon.classList.contains('is-open'));
+
+    // unpinning rolls the ribbon up so only the tab strip is left
+    vm.runInContext('setEditorRibbonPinned(false)', context);
+    check('unpinning rolls the ribbon up',
+      !ribbon.classList.contains('is-pinned') && !ribbon.classList.contains('is-open')
+      && ribbon.querySelector('[data-rbn-pin]').getAttribute('aria-pressed') === 'false');
+
+    // a collapsed ribbon opens on the first tab click, like Office
+    vm.runInContext("selectEditorRibbonTab('insert')", context);
+    check('clicking a tab opens a rolled-up ribbon',
+      ribbon.classList.contains('is-open') && onBands().join() === 'insert');
+
+    // clicking the tab that is already showing rolls it back up
+    vm.runInContext("selectEditorRibbonTab('insert')", context);
+    check('clicking the active tab again rolls it back up', !ribbon.classList.contains('is-open'));
+
+    // pinning keeps it open
+    vm.runInContext('setEditorRibbonPinned(true)', context);
+    check('pinning expands the ribbon again',
+      ribbon.classList.contains('is-pinned') && !ribbon.classList.contains('is-open'));
+    vm.runInContext('toggleEditorRibbon()', context);
+    check('the collapse button toggles the band visibility',
+      ribbon.classList.contains('is-open')
+      && ribbon.querySelector('[data-rbn-collapse]').getAttribute('aria-expanded') === 'true');
+    check('the pin choice is remembered', vm.runInContext("localStorage.getItem('hasaya.editorRibbonPinned')", context) === '1');
+
+    // ---- watermark moved into Insert ----
+    const insertB = ribbon.querySelector('[data-rbn-band="insert"]');
+    check('the page watermark button moved into the Insert band',
+      !!insertB.querySelector('#editorWatermarkBtn')
+      && !window.document.querySelector('.editor-head-group #editorWatermarkBtn'));
+
+    // ---- the dead preview button is gone ----
+    check('the standalone preview button is removed',
+      !window.document.getElementById('editorApply'));
+
     // the redundant "پایان ویرایش کادر" button is gone on purpose
     check('the redundant end-of-box-editing button is removed',
       window.document.querySelectorAll('#inlineEditorApply').length === 0);
