@@ -5627,7 +5627,7 @@ function check(name, condition, detail = null) {
       && ribbon.querySelectorAll('[data-rbn-tab]').length >= 3);
 
     const tabs = [...ribbon.querySelectorAll('[data-rbn-tab]')].map((t) => t.dataset.rbnTab);
-    check('the ribbon has the expected tabs', tabs.join(',') === 'home,insert,layout');
+    check('the ribbon has the expected tabs', tabs.join(',') === 'home,insert,view,layout');
 
     const onBands = () => [...ribbon.querySelectorAll('[data-rbn-band]')]
       .filter((b) => b.classList.contains('is-on')).map((b) => b.dataset.rbnBand);
@@ -5674,9 +5674,13 @@ function check(name, condition, detail = null) {
 
     // the zoom row and the box actions must be inside the Home band
     const homeBand = ribbon.querySelector('[data-rbn-band="home"]');
-    check('zoom controls and box actions are ribbon panels',
-      !!homeBand.querySelector('#editorZoomIn') && !!homeBand.querySelector('#inlinePreview')
-      && !!homeBand.querySelector('#editorZoomFit') && !!homeBand.querySelector('#editorImageFullscreen'));
+    // display tools now have their own tab, not a panel in Home
+    const viewBand = ribbon.querySelector('[data-rbn-band="view"]');
+    check('zoom controls and box actions live in the Display tab',
+      !!viewBand.querySelector('#editorZoomIn') && !!viewBand.querySelector('#inlinePreview')
+      && !!viewBand.querySelector('#editorZoomFit') && !!viewBand.querySelector('#editorImageFullscreen'));
+    check('the Display tab is separate from Home',
+      !homeBand.querySelector('#editorZoomIn') && !homeBand.querySelector('#inlinePreview'));
 
     // font + size + paragraph formatting all sit in the Home band
     check('font, size and paragraph tools share the Home band',
@@ -5686,11 +5690,12 @@ function check(name, condition, detail = null) {
     // display + box actions share one panel named "نمایش"
     const caps = [...homeBand.querySelectorAll('.rbn-panel')]
       .map((pn) => (pn.querySelector('.rbn-cap')?.textContent || '').trim());
-    check('display and box actions are merged into one "نمایش" panel',
-      caps.filter((c) => c === 'نمایش').length === 1
-      && !caps.includes('ویرایش کادر')
-      && !!homeBand.querySelector('.rbn-panel .rbn-body #editorZoomIn')
-      && !!homeBand.querySelector('.rbn-panel .rbn-body #inlinePreview'),
+    // superseded: display tools moved out of Home into their own tab, so this
+    // now guards against them creeping back in.
+    check('Home carries no display tools',
+      !caps.includes('ویرایش کادر')
+      && !homeBand.querySelector('#editorZoomIn')
+      && !homeBand.querySelector('#inlinePreview'),
       caps.join(' / '));
 
     // the rich editor's formatting bar is routed into the ribbon panel
@@ -5709,10 +5714,33 @@ function check(name, condition, detail = null) {
 
     // switching tabs must not move or duplicate anything
     const totalButtons = window.document.querySelectorAll('#inlineEditor .rbn-panel button').length;
-    for (const t of ['insert', 'layout', 'home']) vm.runInContext("selectEditorRibbonTab('" + t + "')", context);
+    for (const t of ['insert', 'view', 'layout', 'home']) vm.runInContext("selectEditorRibbonTab('" + t + "')", context);
     check('cycling every tab leaves the ribbon byte-identical',
       window.document.querySelectorAll('#inlineEditor .rbn-panel button').length === totalButtons
       && onBands().join() === 'home');
+
+    // ---- display is its own tab ----
+    {
+      const view = ribbon.querySelector('[data-rbn-band="view"]');
+      const caps = [...view.querySelectorAll('.rbn-cap')].map((c) => c.textContent.trim());
+      check('the Display tab has its own panels', caps.join(' / ') === 'بزرگ‌نمایی / پیش‌نمایش', caps.join(' / '));
+      check('every zoom control sits in the Display tab',
+        ['editorZoomOut', 'editorZoomIn', 'editorZoomActual', 'editorZoomFit', 'editorImageFullscreen']
+          .every((id) => view.querySelector('#' + id)));
+      check('the live preview toggle sits in the Display tab',
+        !!view.querySelector('#inlinePreview'));
+      check('no zoom or preview control leaks into another band',
+        [...ribbon.querySelectorAll('[data-rbn-band]')]
+          .filter((b) => b.dataset.rbnBand !== 'view')
+          .every((b) => !b.querySelector('#editorZoomIn') && !b.querySelector('#inlinePreview')
+            && !b.querySelector('#editorZoomFit')));
+      // switching to a 4th tab still keeps exactly one band visible
+      vm.runInContext("selectEditorRibbonTab('view')", context);
+      check('the Display tab can be selected and shows alone', onBands().join() === 'view');
+      check('the Display tab keeps the zoom readout working shape',
+        !!view.querySelector('#editorZoomLabel') && !!view.querySelector('#editorZoomLabel').textContent);
+      vm.runInContext("selectEditorRibbonTab('home')", context);
+    }
 
     // ---- office-style pin / collapse ----
     check('the ribbon has a pin and a collapse control',

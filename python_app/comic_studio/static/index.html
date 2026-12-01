@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>HaSaYa Studio</title>
-  <link rel="stylesheet" href="/style.css?v=4.96">
-  <link rel="stylesheet" href="/rich-editor.css?v=4.96">
+  <link rel="stylesheet" href="/style.css?v=4.97">
+  <link rel="stylesheet" href="/rich-editor.css?v=4.97">
 </head>
 <body>
   <header class="topbar">
@@ -688,10 +688,12 @@
         
         
         
+        
         <div class="rbn is-pinned is-open" data-rbn>
   <div class="rbn-tabs" role="tablist">
 <button class="rbn-tab" role="tab" type="button" aria-selected="true" data-rbn-tab="home">خانه</button>
 <button class="rbn-tab" role="tab" type="button" aria-selected="false" data-rbn-tab="insert">درج</button>
+<button class="rbn-tab" role="tab" type="button" aria-selected="false" data-rbn-tab="view">نمایش</button>
 <button class="rbn-tab" role="tab" type="button" aria-selected="false" data-rbn-tab="layout">چیدمان</button>
 <span class="rbn-tabs-spacer"></span>
 <button class="rbn-mini" type="button" data-rbn-pin aria-pressed="true" title="سنجاق باز است (کلیک: جمع کردن نوار)"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 3h6l-1 7 3 3v2H7v-2l3-3z"/></svg></button>
@@ -702,19 +704,7 @@
             <label title="اندازهٔ کلمهٔ انتخاب‌شده، خط فعلی یا کادر"><span>اندازه</span><input id="inlineLineSize" type="number" min="8" max="160" placeholder="خودکار" aria-label="اندازهٔ خط انتخاب‌شده روی تصویر"></label>
             <button id="inlineSizeUp" type="button" class="inline-step-btn" title="بزرگ‌تر کردن اندازهٔ متن" aria-label="افزایش اندازهٔ متن">A+</button>
             <button id="inlineSizeDown" type="button" class="inline-step-btn" title="کوچک‌تر کردن اندازهٔ متن" aria-label="کاهش اندازهٔ متن">A−</button>
-          </div></div><div class="rbn-cap">فونت و اندازه</div></div><div class="rbn-panel"><div class="rbn-body rbn-fmt" data-ribbon-format></div><div class="rbn-cap">قالب‌بندی</div></div><div class="rbn-panel"><div class="rbn-body"><div class="editor-zoom-controls" role="group" aria-label="زوم تصویر">
-            <button id="editorToolbarStyle" class="icon-toggle" type="button" aria-pressed="true" aria-label="نمایش برچسب‌های ابزارهای کادر" title="جابه‌جایی بین نمایش فشردهٔ آیکونی و نمایش برچسب‌دار ابزارهای کادر"><svg class="btn-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h10"/><path d="M4 18h7"/></svg><span class="btn-label">برچسب‌ها</span></button>
-            <span class="zoom-group-label">نما</span>
-            <button id="editorZoomOut" type="button" aria-label="کوچک‌نمایی" title="کوچک‌نمایی تصویر">−</button>
-            <output id="editorZoomLabel" aria-live="polite">100٪</output>
-            <button id="editorZoomIn" type="button" aria-label="بزرگ‌نمایی" title="بزرگ‌نمایی تصویر">+</button>
-            <button id="editorZoomActual" type="button" title="نمایش با اندازهٔ واقعی ۱۰۰٪">۱۰۰٪</button>
-            <button id="editorZoomFit" type="button" title="تنظیم بر اساس عرض صفحه"><svg class="btn-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V4h4"/><path d="M20 8V4h-4"/><path d="M4 16v4h4"/><path d="M20 16v4h-4"/><path d="M8 12h8"/></svg><span>عرض صفحه</span></button>
-            <button id="editorImageFullscreen" type="button" aria-label="تمام‌صفحهٔ تصویر" aria-pressed="false" title="نمایش تمام تصویر"><svg class="btn-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg><span class="btn-label">تمام‌صفحه تصویر</span></button>
-          </div><div class="inline-editor-actions" role="group" aria-label="ابزار کادر در حال ویرایش">
-            <button id="inlinePreview" type="button" aria-label="نمایش دقیق متن روی تصویر" aria-pressed="false" title="پیش‌نمایش تمیز بدون نشانگر کادر"><svg class="btn-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg><span class="btn-label">پیش‌نمایش دقیق</span></button>
-            <button id="inlineEditorCancel" type="button" class="hidden" aria-label="بستن بدون ذخیره" title="بستن و صرف‌نظر از ویرایشِ ناسازگار"><svg class="btn-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg><span>بستن بدون ذخیره</span></button>
-          </div></div><div class="rbn-cap">نمایش</div></div></div>
+          </div></div><div class="rbn-cap">فونت و اندازه</div></div><div class="rbn-panel"><div class="rbn-body rbn-fmt" data-ribbon-format></div><div class="rbn-cap">قالب‌بندی</div></div></div>
 <div class="rbn-band" data-rbn-band="insert"><div class="rbn-panel"><div class="rbn-body"><div id="inlineAddTextTools" class="editor-multi-tools inline-add-text-tools" role="group" aria-label="افزودن، ترجمه، کپی، چسباندن یا حذف کادر متن روی تصویر">
             <span class="box-capsule-title">کادر</span>
             <button id="editorAddFaText" class="bt primary" type="button" title="افزودن کادر متن فارسی (راست‌به‌چپ) در وسط نمای فعلی تصویر و بازکردن فوری ویرایشگر"><svg class="btn-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M12 8v8"/><path d="M8 12h8"/></svg><span>+ متن فارسی</span></button>
@@ -737,6 +727,19 @@
             <label class="shape-tool-field" title="رنگ و حالت پس‌زمینهٔ کادر"><span>زمینه</span><select id="editorBoxBg" aria-label="پس‌زمینهٔ کادر انتخاب‌شده"><option value="auto">خودکار</option><option value="white">سفید</option><option value="black">مشکی</option><option value="none">شفاف</option><option value="custom">رنگ دلخواه</option></select></label>
             <input id="editorBoxBgColor" class="shape-bg-color hidden" type="color" value="#ffffff" title="انتخاب رنگ دلخواه پس‌زمینهٔ کادر" aria-label="رنگ دلخواه پس‌زمینهٔ کادر">
           </div></div><div class="rbn-cap">شکل</div></div><div class="rbn-panel"><div class="rbn-body"><button id="editorWatermarkBtn" class="bt" type="button" title="افزودن یا ویرایش واترمارک متنی و لوگو روی همین صفحه"><svg class="btn-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12h6"/><path d="M12 9v6"/></svg><span>واترمارک صفحه</span></button></div><div class="rbn-cap">واترمارک</div></div></div>
+<div class="rbn-band" data-rbn-band="view"><div class="rbn-panel"><div class="rbn-body"><div class="editor-zoom-controls" role="group" aria-label="زوم تصویر">
+            <button id="editorToolbarStyle" class="icon-toggle" type="button" aria-pressed="true" aria-label="نمایش برچسب‌های ابزارهای کادر" title="جابه‌جایی بین نمایش فشردهٔ آیکونی و نمایش برچسب‌دار ابزارهای کادر"><svg class="btn-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h10"/><path d="M4 18h7"/></svg><span class="btn-label">برچسب‌ها</span></button>
+            <span class="zoom-group-label">نما</span>
+            <button id="editorZoomOut" type="button" aria-label="کوچک‌نمایی" title="کوچک‌نمایی تصویر">−</button>
+            <output id="editorZoomLabel" aria-live="polite">100٪</output>
+            <button id="editorZoomIn" type="button" aria-label="بزرگ‌نمایی" title="بزرگ‌نمایی تصویر">+</button>
+            <button id="editorZoomActual" type="button" title="نمایش با اندازهٔ واقعی ۱۰۰٪">۱۰۰٪</button>
+            <button id="editorZoomFit" type="button" title="تنظیم بر اساس عرض صفحه"><svg class="btn-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V4h4"/><path d="M20 8V4h-4"/><path d="M4 16v4h4"/><path d="M20 16v4h-4"/><path d="M8 12h8"/></svg><span>عرض صفحه</span></button>
+            <button id="editorImageFullscreen" type="button" aria-label="تمام‌صفحهٔ تصویر" aria-pressed="false" title="نمایش تمام تصویر"><svg class="btn-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg><span class="btn-label">تمام‌صفحه تصویر</span></button>
+          </div></div><div class="rbn-cap">بزرگ‌نمایی</div></div><div class="rbn-panel"><div class="rbn-body"><div class="inline-editor-actions" role="group" aria-label="ابزار کادر در حال ویرایش">
+            <button id="inlinePreview" type="button" aria-label="نمایش دقیق متن روی تصویر" aria-pressed="false" title="پیش‌نمایش تمیز بدون نشانگر کادر"><svg class="btn-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg><span class="btn-label">پیش‌نمایش دقیق</span></button>
+            <button id="inlineEditorCancel" type="button" class="hidden" aria-label="بستن بدون ذخیره" title="بستن و صرف‌نظر از ویرایشِ ناسازگار"><svg class="btn-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg><span>بستن بدون ذخیره</span></button>
+          </div></div><div class="rbn-cap">پیش‌نمایش</div></div></div>
 <div class="rbn-band" data-rbn-band="layout"><div class="rbn-panel" data-rbn-panel="size"><div class="rbn-body"><button id="editorSameSize" class="bt" type="button" title="عرض و ارتفاع همهٔ کادرهای انتخاب‌شده برابر اولین انتخاب؛ مرکز هر کادر تا حد امکان حفظ می‌شود"><svg class="btn-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="8" height="12" rx="1.5"/><rect x="13" y="6" width="8" height="12" rx="1.5"/><path d="M7 10h0"/><path d="M17 10h0"/></svg><span>هم‌اندازه با اولی</span></button></div><div class="rbn-cap">ابعاد کادر</div></div><div class="rbn-panel"><div class="rbn-body"><button id="editorRotateReset" class="bt" type="button" title="بازنشانی زاویهٔ چرخش کادر به ۰ درجه"><svg class="btn-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg><span>۰°</span></button></div><div class="rbn-cap">چرخش</div></div><div class="rbn-panel"><div class="rbn-body"><div class="editor-multi-tools inline-box-layout-tools" role="group" aria-label="انتخاب، هم‌اندازه‌سازی و تراز گروهی کادرها">
             <div class="box-sub-group bsg-select" role="group" aria-label="انتخاب کادرهای صفحه">
               <span class="box-capsule-title">انتخاب</span>
@@ -770,6 +773,8 @@
           <div class="inline-rich-slot">
             <div id="inlineEditorField" class="inline-editor-field" contenteditable="true" role="textbox" aria-multiline="true" aria-label="متن انتخاب‌شده"></div>
           </div>
+        
+          
         
           
         
@@ -1113,14 +1118,14 @@
     </div>
   </div>
   <div id="toast" role="status" popover="manual"></div>
-<script src="/typeset.js?v=4.96"></script>
-<script src="/groups.js?v=4.96"></script>
-<script src="/rich-sanitize.js?v=4.96"></script>
-<script src="/rich-editor.js?v=4.96"></script>
-<script src="/inline-edit-session.js?v=4.96"></script>
-<script src="/help-guide.js?v=4.96"></script>
-<script src="/document-enhancement.js?v=4.96"></script>
-<script src="/ocr-profiles.js?v=4.96"></script>
-<script src="/app.js?v=4.96"></script>
+<script src="/typeset.js?v=4.97"></script>
+<script src="/groups.js?v=4.97"></script>
+<script src="/rich-sanitize.js?v=4.97"></script>
+<script src="/rich-editor.js?v=4.97"></script>
+<script src="/inline-edit-session.js?v=4.97"></script>
+<script src="/help-guide.js?v=4.97"></script>
+<script src="/document-enhancement.js?v=4.97"></script>
+<script src="/ocr-profiles.js?v=4.97"></script>
+<script src="/app.js?v=4.97"></script>
 </body>
 </html>
