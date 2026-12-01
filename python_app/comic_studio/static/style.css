@@ -24,8 +24,9 @@ body.light{color-scheme:light;--bg:#f3f4f8;--surface:#fff;--surface-2:#f0f1f6;--
 .rbn-tab[aria-selected="true"]{background:var(--surface);border-color:var(--line);
   border-bottom:1px solid var(--surface);color:var(--a2);font-weight:700;
   margin-bottom:-1px;padding-bottom:4px}
-.rbn-band{display:none;align-items:flex-start;padding:4px 6px 2px;flex-wrap:wrap;gap:0;
-  box-sizing:border-box;align-content:flex-start}
+.rbn-band{display:none;align-items:flex-start;padding:4px 6px 2px;flex-wrap:nowrap;gap:0;
+  box-sizing:border-box;align-content:flex-start;overflow-x:auto;overflow-y:hidden;
+  scrollbar-width:thin}
 /* The active band shows only while the ribbon is open. Rolled up, just the
    tab strip stays visible so the canvas gets its height back. */
 .rbn.is-open .rbn-band.is-on{display:flex}
@@ -107,7 +108,10 @@ body.light{color-scheme:light;--bg:#f3f4f8;--surface:#fff;--surface-2:#f0f1f6;--
 .rbn #editorToolbarStyle .btn-label{display:none}
 
 /* the rich editor contributes its Visual/Text tabs and formatting row here */
-.rbn-fmt{flex-wrap:wrap;gap:2px}
+.rbn-fmt{flex-wrap:nowrap;gap:2px;max-width:100%;overflow-x:auto;overflow-y:hidden;
+  flex:0 1 auto;align-items:center;min-width:0;scrollbar-width:thin}
+/* a little breathing room so the last family is never flush to the edge */
+.rbn-fmt>.classic-row{padding-inline-end:2px}
 .rbn-fmt .classic-tabs{order:-1;display:flex;gap:2px;margin-inline-end:4px;
   border:0;background:transparent;padding:0}
 .rbn-fmt .classic-tabs button{width:auto!important;min-width:44px;padding:0 8px!important;
@@ -115,7 +119,8 @@ body.light{color-scheme:light;--bg:#f3f4f8;--surface:#fff;--surface-2:#f0f1f6;--
   background:transparent;color:var(--muted)}
 .rbn-fmt .classic-tabs button[aria-selected="true"]{background:var(--surface-2);
   border-color:var(--line);color:var(--a2);font-weight:700}
-.rbn-fmt .classic-toolbar{border:0;background:transparent;padding:0;display:flex;width:100%}
+.rbn-fmt .classic-toolbar{border:0;background:transparent;padding:0;display:flex;
+  width:auto;flex:0 0 auto}
 /* Formatting families: each group is its own little cluster with a subtle
    tray, so a 28-button wall reads as a handful of labelled sections. */
 .rbn-fmt .classic-group{display:inline-flex;align-items:center;gap:1px;padding:1px;
@@ -133,7 +138,7 @@ body.light{color-scheme:light;--bg:#f3f4f8;--surface:#fff;--surface-2:#f0f1f6;--
 .rbn-fmt .classic-group>select{height:26px;max-width:104px;font-size:10px;background:transparent;
   border:1px solid transparent;border-radius:4px}
 .rbn-fmt .classic-group>select:hover{background:var(--surface);border-color:var(--line)}
-.rbn-fmt .classic-row{display:flex;flex-wrap:wrap;gap:2px;align-items:center}
+.rbn-fmt .classic-row{display:flex;flex-wrap:nowrap;gap:2px;align-items:center;min-width:0}
 .rbn-fmt .classic-row .classic-button{width:26px;height:26px;padding:0;border-radius:4px;
   border:1px solid transparent;background:transparent;color:var(--text);font-size:12px}
 .rbn-fmt .classic-row .classic-button:hover{background:var(--surface-2);border-color:var(--line)}

@@ -108,12 +108,11 @@
 // control declare which family it belongs to; a dashed separator is inserted
 // when the family changes, so related tools sit together and stay findable.
 const groups = new Map();
-let lastGroup = '';
 function groupFor(row, name) {
   if (!name) return row;
-  let box = groups.get(row)?.get(name);
+  if (!groups.has(row)) groups.set(row, new Map());
+  let box = groups.get(row).get(name);
   if (!box) {
-    if (!groups.has(row)) groups.set(row, new Map());
     box = document.createElement('div');
     box.className = 'classic-group';
     box.dataset.group = name;
@@ -121,7 +120,6 @@ function groupFor(row, name) {
     box.setAttribute('aria-label', name);
     row.appendChild(box);
     groups.get(row).set(name, box);
-    lastGroup = name;
   }
   return box;
 }
@@ -133,14 +131,6 @@ function button(row, key, title, fn, group) {
   b.addEventListener('mousedown', (e) => e.preventDefault());
   b.addEventListener('click', fn);
   const host = group ? groupFor(row, group) : row;
-  // a family change gets a visible break so the row reads as sections
-  if (group && lastGroup && lastGroup !== group) {
-    const sep = document.createElement('span');
-    sep.className = 'classic-sep';
-    sep.setAttribute('aria-hidden', 'true');
-    row.insertBefore(sep, host);
-  }
-  lastGroup = group || lastGroup;
   host.appendChild(b);
   return b;
 }

@@ -613,6 +613,20 @@ function check(name, condition, detail = null) {
   check('panels hug their content at the top',
     /\.rbn-panel\{[^}]*align-self\s*:\s*flex-start/.test(css));
   check('the band aligns panels to the top', /\.rbn-band\{[^}]*align-items\s*:\s*flex-start/.test(css));
+  // ROOT CAUSE of the broken row: the formatting toolbar was forced to
+  // width:100%, so the panel spanned the whole ribbon and every other panel
+  // was pushed onto its own line.
+  check('the formatting toolbar does not span the ribbon',
+    !/\.rbn-fmt \.classic-toolbar\{[^}]*width\s*:\s*100%/i.test(css));
+  check('the formatting toolbar hugs its families',
+    /\.rbn-fmt \.classic-toolbar\{[^}]*flex\s*:\s*0 0 auto/.test(css));
+  check('formatting families stay on one line',
+    /\.rbn-fmt \.classic-row\{[^}]*flex-wrap\s*:\s*nowrap/.test(css));
+  check('the band keeps its panels on one line',
+    /\.rbn-band\{[^}]*flex-wrap\s*:\s*nowrap/.test(css));
+  check('the formatting row scrolls rather than wrapping',
+    /\.rbn-fmt\{[^}]*overflow-x\s*:\s*auto/.test(css));
+
   // ROOT CAUSE guard: #inlineEditorField is .classic-content, hidden by
   // display:none!important, so .inline-rich-slot was an empty box that still
   // reserved min-height:36px — the empty strip under the ribbon.
