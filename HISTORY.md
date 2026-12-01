@@ -1,3 +1,23 @@
+# حذف فضای اضافهٔ زیر ریبون — 4.99 — 2026-11-19
+
+- درخواست کاربر (با اسکرین‌شات): «این فضای اضافه رو بردار» — نوار خالی بزرگی زیر عنوان پنل‌ها.
+
+## علت
+- گروه‌های داخل پنل (`.inline-tool-group`، `.editor-multi-tools`، `.box-sub-group`) در چیدمان تخت خودشان `padding`، `border`، `margin` و `min-height:34px` داشتند. قاعدهٔ ریبون فقط `padding/border/background` را صفر می‌کرد و `min-height` و `margin` را نه. آن ۳۴ پیکسل با ارتفاع محتوا جمع می‌شد و نوار خالی می‌ساخت.
+- `.rbn-body` هم `flex:1` داشت، پس تا کف پنل کشیده می‌شد.
+- `.rbn-panel` هم `align-self` نداشت و به بلندترین همسایه کشیده می‌شد.
+
+## تغییر
+- گروه‌ها در ریبون کاملاً بی‌تزئین شدند: `margin:0`، `min-height:0`، `border-radius:0` به قاعده اضافه شد و همان مجموعه برای `.box-sub-group`، `.inline-line-tools`، `.inline-add-text-tools`، `.inline-shape-tools`، `.inline-merge-split-tools` و `.inline-box-layout-tools` نوشته شد.
+- `.rbn-body` از `flex:1` به `flex:none` و `min-height` ۲۶.
+- `.rbn-panel` حالا `align-self:flex-start` دارد؛ `.rbn-band` هم `align-items:flex-start` و `align-content:flex-start`.
+- `rbn-cap` از `margin-top:auto` آزاد شد و مستقیم زیر دکمه‌ها می‌نشیند.
+- دکمه‌های نوار قالب‌بندی هم از ۲۸ به ۲۶ رسیدند تا با بقیه هم‌تراز باشند.
+
+## تست — ۴۸۲ → ۴۸۶
+- چهار نگهبان CSS تازه: بی‌تزئین بودن گروه‌ها (`min-height:0`، `padding:0`، `margin:0`)، نبود `flex:1` روی `.rbn-body`، `align-self:flex-start` روی پنل، و `align-items:flex-start` روی باند.
+- تست «بدنهٔ فشرده» از ۲۸ به ۲۶ به‌روز شد.
+
 # رفع باگ پین + ارتفاع فشردهٔ ریبون — 4.98 — 2026-11-19
 
 - درخواست کاربر: «اون پین کردن منو کاری انجام نمیده، قرار شد وقتی پین نیست جمع بشه الان فرقی بین پین بودن و نبودن نیست» و «این کادر بالا هم به نظرم کوچیک‌تر بشه و اندازه‌ای که نیاز داره».

@@ -600,8 +600,19 @@ function check(name, condition, detail = null) {
   check('the band is hidden by default', /\.rbn-band\{[^}]*display\s*:\s*none/.test(css));
   // the shell must hug its content instead of stretching
   check('the ribbon shell has no fixed height', !/\.rbn\{[^}]*height\s*:\s*\d/.test(css));
-  check('the ribbon body is compact', /\.rbn-body\{[^}]*min-height\s*:\s*28px/.test(css));
+  check('the ribbon body is compact', /\.rbn-body\{[^}]*min-height\s*:\s*26px/.test(css));
   check('panel captions stay on one line', /\.rbn-cap\{[^}]*white-space\s*:\s*nowrap/.test(css));
+  // groups that used to carry their own border/padding/min-height must not
+  // stack that chrome inside a panel (that is what left an empty strip)
+  check('groups inside a ribbon panel are chrome-free',
+    /\.rbn \.editor-multi-tools[^{]*\{[^}]*min-height\s*:\s*0/.test(css)
+    && /\.rbn \.editor-multi-tools[^{]*\{[^}]*padding\s*:\s*0/.test(css)
+    && /\.rbn \.editor-multi-tools[^{]*\{[^}]*margin\s*:\s*0/.test(css));
+  check('the ribbon body does not stretch to fill the panel',
+    /\.rbn-body\{[^}]*flex\s*:\s*none/.test(css));
+  check('panels hug their content at the top',
+    /\.rbn-panel\{[^}]*align-self\s*:\s*flex-start/.test(css));
+  check('the band aligns panels to the top', /\.rbn-band\{[^}]*align-items\s*:\s*flex-start/.test(css));
   check('ribbon buttons share one compact size',
     /\.rbn \.bt[^{]*\{[^}]*height\s*:\s*26px/.test(css));
 
