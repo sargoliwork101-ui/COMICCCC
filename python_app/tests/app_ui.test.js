@@ -1094,7 +1094,7 @@ function check(name, condition, detail = null) {
   check('clicking an empty box opens the contextual editor', !$('inlineEditor').classList.contains('hidden'));
   $('inlineEditorField').textContent = 'draft';
   vm.runInContext("state.project.images[0].blocks[0].tr = 'external edit'", context);
-  $('inlineEditorApply').click();
+  vm.runInContext('applyInlineEditor()', context);
   check('a stale inline draft does not overwrite another edit and remains available to copy', vm.runInContext("state.project.images[0].blocks[0].tr === 'external edit'", context) && !$('inlineEditor').classList.contains('hidden') && $('inlineEditorField').textContent === 'draft');
   vm.runInContext('closeInlineEditor(true); state.project.images[0].blocks[0] = window._beforeInline; buildBlockList(); drawEditor()', context);
   vm.runInContext(`window._priorBlocks = JSON.parse(JSON.stringify(state.project.images[0].blocks));
@@ -1381,12 +1381,12 @@ function check(name, condition, detail = null) {
     check('box alignment and same-size controls live inside inlineEditor below a divider with zero duplicate controls', !!$('inlineEditor').querySelector('.inline-section-divider') && !!$('inlineEditor').querySelector('.inline-box-layout-tools #editorSameSize') && !!$('inlineEditor').querySelector('.inline-box-layout-tools #editorAlignLeft') && !window.document.querySelector('.editor-side .editor-multi-tools') && !window.document.querySelector('.inline-box-settings') && window.document.querySelectorAll('#inlineLineReset').length === 1 && ![...$('blockList').querySelectorAll('button')].some((b) => b.textContent === 'ویرایش همین متن'));
     $('blockList').querySelector('.block-tr-edit').click();
     check('clicking sidebar translation line opens on-image inline editor directly', !$('inlineEditor').classList.contains('is-idle') && !!$('editorBoxes').querySelector('.editor-box.editing'));
-    $('inlineEditorApply').click();
+    vm.runInContext('applyInlineEditor()', context);
     $('editorBoxes').querySelector('.editor-box-text').click();
     check('selecting a box activates the docked inline editor in place', !$('inlineEditor').classList.contains('hidden') && !$('inlineEditor').classList.contains('is-idle') && $('inlineEditorSize').disabled === false);
-    $('inlineEditorApply').click();
+    vm.runInContext('applyInlineEditor()', context);
     check('finishing box edit keeps the inline editor docked in idle state instead of hiding it', !$('inlineEditor').classList.contains('hidden') && $('inlineEditor').classList.contains('is-idle') && !$('editorBoxes').querySelector('.editor-box.editing'));
-    check('merge and split tools live in their own separated group outside align/layout tools', !!$('inlineEditor').querySelector('.inline-box-ops-row > #inlineMergeSplitTools #editorMergeText') && !!$('inlineEditor').querySelector('.inline-box-ops-row > #inlineMergeSplitTools #editorSplitText') && !$('inlineEditor').querySelector('.inline-box-layout-tools #editorMergeText') && !$('inlineEditor').querySelector('.inline-box-layout-tools #editorSplitText'));
+    check('merge and split tools live in their own separated group outside align/layout tools', !!$('inlineEditor').querySelector('.rbn-panel #inlineMergeSplitTools #editorMergeText') && !!$('inlineEditor').querySelector('.rbn-panel #inlineMergeSplitTools #editorSplitText') && !$('inlineEditor').querySelector('.inline-box-layout-tools #editorMergeText') && !$('inlineEditor').querySelector('.inline-box-layout-tools #editorSplitText'));
     // v4.48: arrow keys nudge the selected box pixel-by-pixel and Ctrl+Z undoes box moves.
     await vm.runInContext(`(async () => {
       state.project.images[0].blocks = [{ id: 77, text: 'NUDGE', tr: '', richHtml: '', enabled: true, x0: 100, y0: 100, x1: 200, y1: 150, lineH: 20, bg: 'white', dir: 'rtl', align: 'justify', size: 12, verticalAlign: 'top' }];
@@ -5619,6 +5619,55 @@ function check(name, condition, detail = null) {
     applied.enabled && applied.clahe.enabled && applied.upscale.enabled && applied.unsharp.enabled
       && !applied.threshold.enabled && applied.order.at(-1) === 'threshold'
       && applied.unsharp.amount === 1.4);
+
+  // ---------------- ribbon layout ----------------
+  {
+    const ribbon = window.document.querySelector('#inlineEditor [data-rbn]');
+    check('the box toolbar is a ribbon with tabs', Boolean(ribbon)
+      && ribbon.querySelectorAll('[data-rbn-tab]').length >= 3);
+
+    const tabs = [...ribbon.querySelectorAll('[data-rbn-tab]')].map((t) => t.dataset.rbnTab);
+    check('the ribbon has the expected tabs', tabs.join(',') === 'home,insert,layout');
+
+    const onBands = () => [...ribbon.querySelectorAll('[data-rbn-band]')]
+      .filter((b) => b.classList.contains('is-on')).map((b) => b.dataset.rbnBand);
+    check('exactly one band is visible at a time', onBands().length === 1 && onBands()[0] === 'home');
+
+    // switching tabs must be data-driven and keep every button alive
+    const buttonsBefore = window.document.querySelectorAll('#inlineEditor .rbn-panel button').length;
+    vm.runInContext("selectEditorRibbonTab('layout')", context);
+    check('selecting a tab switches the visible band',
+      onBands().join() === 'layout'
+      && ribbon.querySelector('[data-rbn-tab="layout"]').getAttribute('aria-selected') === 'true'
+      && ribbon.querySelector('[data-rbn-tab="home"]').getAttribute('aria-selected') === 'false');
+    check('switching tabs never removes a button',
+      window.document.querySelectorAll('#inlineEditor .rbn-panel button').length === buttonsBefore);
+
+    vm.runInContext("selectEditorRibbonTab('home')", context);
+    const unknownTab = vm.runInContext("selectEditorRibbonTab('nope')", context);
+    check('an unknown tab id is rejected without breaking the ribbon',
+      unknownTab === false && onBands().join() === 'home',
+      'returned=' + unknownTab + ' bands=' + onBands().join());
+
+    // every tool that used to sit in the flat row must still exist exactly once
+    const mustExist = ['editorAddFaText', 'editorAddEnText', 'editorTranslateBlock',
+      'editorCopyBlock', 'editorPasteBlock', 'editorDuplicateBlock', 'editorDeleteBlock',
+      'editorRotateReset', 'editorMergeText', 'editorSplitText',
+      'editorSelectAll', 'editorSelectNone', 'editorSameSize',
+      'editorAlignRight', 'editorAlignCenter', 'editorAlignLeft',
+      'editorAlignTop', 'editorAlignMiddle', 'editorAlignBottom'];
+    const missing = mustExist.filter((id) => window.document.querySelectorAll('#inlineEditor #' + id).length !== 1);
+    check('every box tool survived the ribbon move exactly once', missing.length === 0, missing.join(', '));
+
+    // each panel carries a caption so the group is identifiable
+    const panels = [...window.document.querySelectorAll('#inlineEditor .rbn-panel')];
+    check('every ribbon panel has a visible caption',
+      panels.length >= 4 && panels.every((p) => (p.querySelector('.rbn-cap')?.textContent || '').trim()));
+
+    // the redundant "پایان ویرایش کادر" button is gone on purpose
+    check('the redundant end-of-box-editing button is removed',
+      window.document.querySelectorAll('#inlineEditorApply').length === 0);
+  }
 
   const closeBeaconsBefore = beacons.filter((entry) => entry.url === '/api/session/close').length;
   window.dispatchEvent(new window.Event('beforeunload'));

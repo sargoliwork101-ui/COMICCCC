@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>HaSaYa Studio</title>
-  <link rel="stylesheet" href="/style.css?v=4.93">
-  <link rel="stylesheet" href="/rich-editor.css?v=4.93">
+  <link rel="stylesheet" href="/style.css?v=4.94">
+  <link rel="stylesheet" href="/rich-editor.css?v=4.94">
 </head>
 <body>
   <header class="topbar">
@@ -694,7 +694,6 @@
           <div class="inline-editor-actions" role="group" aria-label="ابزار کادر در حال ویرایش">
             <button id="inlinePreview" type="button" aria-label="نمایش دقیق متن روی تصویر" aria-pressed="false" title="پیش‌نمایش تمیز بدون نشانگر کادر"><svg class="btn-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg><span class="btn-label">پیش‌نمایش دقیق</span></button>
             <button id="inlineEditorCancel" type="button" class="hidden" aria-label="بستن بدون ذخیره" title="بستن و صرف‌نظر از ویرایشِ ناسازگار"><svg class="btn-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg><span>بستن بدون ذخیره</span></button>
-            <button id="inlineEditorApply" type="button" class="primary" title="پایان ویرایش کادر فعلی (تغییرها خودکار ذخیره می‌شوند)"><svg class="btn-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>پایان ویرایش کادر</span></button>
           </div>
         </div>
         <div class="inline-editor-workbench">
@@ -716,8 +715,9 @@
           </div>
         </div>
         <hr class="inline-section-divider" aria-label="جداکنندهٔ ابزارهای چیدمان و هم‌اندازه‌سازی کادرها">
-        <div class="inline-box-ops-row">
-          <div id="inlineAddTextTools" class="editor-multi-tools inline-add-text-tools" role="group" aria-label="افزودن، ترجمه، کپی، چسباندن یا حذف کادر متن روی تصویر">
+        <div class="rbn" data-rbn>
+  <div class="rbn-tabs" role="tablist"><button class="rbn-tab" role="tab" type="button" aria-selected="true" data-rbn-tab="home">خانه</button><button class="rbn-tab" role="tab" type="button" aria-selected="false" data-rbn-tab="insert">درج</button><button class="rbn-tab" role="tab" type="button" aria-selected="false" data-rbn-tab="layout">چیدمان</button></div>
+  <div class="rbn-band is-on" data-rbn-band="home"><div class="rbn-panel "><div class="rbn-body"><div id="inlineAddTextTools" class="editor-multi-tools inline-add-text-tools" role="group" aria-label="افزودن، ترجمه، کپی، چسباندن یا حذف کادر متن روی تصویر">
             <span class="box-capsule-title">کادر</span>
             <button id="editorAddFaText" class="bt primary" type="button" title="افزودن کادر متن فارسی (راست‌به‌چپ) در وسط نمای فعلی تصویر و بازکردن فوری ویرایشگر"><svg class="btn-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M12 8v8"/><path d="M8 12h8"/></svg><span>+ متن فارسی</span></button>
             <button id="editorAddEnText" class="bt" type="button" title="افزودن کادر متن انگلیسی (چپ‌به‌راست) در وسط نمای فعلی تصویر و بازکردن فوری ویرایشگر"><svg class="btn-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 15l3-6 3 6"/><path d="M10 13h4"/></svg><span>+ متن انگلیسی</span></button>
@@ -726,23 +726,21 @@
             <button id="editorPasteBlock" class="bt" type="button" disabled title="چسباندن کادر(های) کپی‌شده با تمام ویژگی‌ها روی این صفحه (Ctrl+V)"><svg class="btn-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg><span>چسباندن</span></button>
             <button id="editorDuplicateBlock" class="bt" type="button" title="تکثیر فوری کادر(های) انتخاب‌شده با تمام ویژگی‌ها روی همین صفحه (یا نگه داشتن Ctrl+Shift و کشیدن/کلیک روی کادر)"><svg class="btn-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16V5a2 2 0 0 1 2-2h11"/><path d="M14.5 11.5v6"/><path d="M11.5 14.5h6"/></svg><span>تکثیر کادر</span></button>
             <button id="editorDeleteBlock" class="bt danger" type="button" title="حذف کامل کادر(های) انتخاب‌شده از این صفحه"><svg class="btn-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span>حذف کادر</span></button>
-          </div>
-          <div id="inlineShapeTools" class="editor-multi-tools inline-shape-tools" role="group" aria-label="شکل، گردی گوشه‌ها، چرخش و پس‌زمینهٔ کادر">
+          </div></div><div class="rbn-cap">افزودن و ویرایش کادر</div></div><div class="rbn-panel "><div class="rbn-body"><div id="inlineMergeSplitTools" class="editor-multi-tools inline-merge-split-tools" role="group" aria-label="ادغام و تفکیک کادرهای متن">
+            <span class="box-capsule-title">ادغام و تفکیک</span>
+            <button id="editorMergeText" class="bt" type="button" title="ادغام دو یا چند کادر انتخاب‌شده در یک کادر واحد (با Ctrl+کلیک چند کادر را انتخاب کنید)"><svg class="btn-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="7" height="7" rx="1.5"/><rect x="14" y="4" width="7" height="7" rx="1.5"/><rect x="5" y="15" width="14" height="5" rx="1.5"/><path d="M7 11v4"/><path d="M17 11v4"/></svg><span>ادغام متن‌ها</span></button>
+            <button id="editorSplitText" class="bt" type="button" title="جداکردن کادر ادغام‌شده یا چندخطی به کادرهای مجزا"><svg class="btn-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="5" rx="1.5"/><rect x="3" y="15" width="7" height="5" rx="1.5"/><rect x="14" y="15" width="7" height="5" rx="1.5"/><path d="M8 9v6"/><path d="M16 9v6"/></svg><span>جداکردن خط‌ها</span></button>
+          </div></div><div class="rbn-cap">ترجمه و ادغام</div></div></div>
+  <div class="rbn-band" data-rbn-band="insert"><div class="rbn-panel "><div class="rbn-body"><div id="inlineShapeTools" class="editor-multi-tools inline-shape-tools" role="group" aria-label="شکل، گردی گوشه‌ها، چرخش و پس‌زمینهٔ کادر">
             <span class="box-capsule-title">شکل و چرخش</span>
             <label class="shape-tool-field" title="انتخاب شکل کادر برای نوشتن (مستطیل، بیضی، کپسولی، ابر کمیک، ابر فکر، حباب گفتگو، ستاره‌ها، لوزی، چندضلعی، قلب یا پرچم)"><span>شکل</span><select id="editorBoxShape" aria-label="شکل کادر انتخاب‌شده"><option value="rect">مستطیل</option><option value="ellipse">بیضی</option><option value="pill">کپسولی</option><option value="cloud">ابر کمیک</option><option value="thought">ابر فکر (حباب‌دار)</option><option value="speech">حباب گفتگو</option><option value="star">ستاره (۵پر)</option><option value="burst">ستارهٔ انفجاری (فریاد)</option><option value="seal">ستارهٔ ۸پر (نشان)</option><option value="diamond">لوزی</option><option value="hexagon">شش‌ضلعی</option><option value="octagon">هشت‌ضلعی</option><option value="heart">قلب</option><option value="banner">پرچم / روبان</option></select></label>
             <label id="editorBoxRadiusWrap" class="shape-tool-field" title="گردی گوشه‌های مستطیل (۰ تا ۱۰۰٪ — یا نقاط گرد داخل چهار گوشهٔ مستطیل را بکشید)"><span>گوشه</span><input id="editorBoxRadius" type="number" min="0" max="100" step="5" value="0" aria-label="درصد گردی گوشهٔ مستطیل"></label>
             <label class="shape-tool-field" title="زاویهٔ چرخش کادر به درجه (یا دستگیرهٔ چرخش بالای کادر را روی تصویر بکشید؛ نگه داشتن Shift روی مضرب ۱۵ درجه قفل می‌کند)"><span>چرخش°</span><input id="editorBoxAngle" type="number" min="-180" max="180" step="1" value="0" aria-label="زاویهٔ چرخش کادر به درجه"></label>
-            <button id="editorRotateReset" class="bt" type="button" title="بازنشانی زاویهٔ چرخش کادر به ۰ درجه"><svg class="btn-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg><span>۰°</span></button>
+            
             <label class="shape-tool-field" title="رنگ و حالت پس‌زمینهٔ کادر"><span>زمینه</span><select id="editorBoxBg" aria-label="پس‌زمینهٔ کادر انتخاب‌شده"><option value="auto">خودکار</option><option value="white">سفید</option><option value="black">مشکی</option><option value="none">شفاف</option><option value="custom">رنگ دلخواه</option></select></label>
             <input id="editorBoxBgColor" class="shape-bg-color hidden" type="color" value="#ffffff" title="انتخاب رنگ دلخواه پس‌زمینهٔ کادر" aria-label="رنگ دلخواه پس‌زمینهٔ کادر">
-          </div>
-          <div class="inline-ops-break" aria-hidden="true"></div>
-          <div id="inlineMergeSplitTools" class="editor-multi-tools inline-merge-split-tools" role="group" aria-label="ادغام و تفکیک کادرهای متن">
-            <span class="box-capsule-title">ادغام و تفکیک</span>
-            <button id="editorMergeText" class="bt" type="button" title="ادغام دو یا چند کادر انتخاب‌شده در یک کادر واحد (با Ctrl+کلیک چند کادر را انتخاب کنید)"><svg class="btn-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="7" height="7" rx="1.5"/><rect x="14" y="4" width="7" height="7" rx="1.5"/><rect x="5" y="15" width="14" height="5" rx="1.5"/><path d="M7 11v4"/><path d="M17 11v4"/></svg><span>ادغام متن‌ها</span></button>
-            <button id="editorSplitText" class="bt" type="button" title="جداکردن کادر ادغام‌شده یا چندخطی به کادرهای مجزا"><svg class="btn-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="5" rx="1.5"/><rect x="3" y="15" width="7" height="5" rx="1.5"/><rect x="14" y="15" width="7" height="5" rx="1.5"/><path d="M8 9v6"/><path d="M16 9v6"/></svg><span>جداکردن خط‌ها</span></button>
-          </div>
-          <div class="editor-multi-tools inline-box-layout-tools" role="group" aria-label="انتخاب، هم‌اندازه‌سازی و تراز گروهی کادرها">
+          </div></div><div class="rbn-cap">شکل و چرخش</div></div><div class="rbn-panel "><div class="rbn-body"><button id="editorRotateReset" class="bt" type="button" title="بازنشانی زاویهٔ چرخش کادر به ۰ درجه"><svg class="btn-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg><span>۰°</span></button></div><div class="rbn-cap">چرخش</div></div></div>
+  <div class="rbn-band" data-rbn-band="layout"><div class="rbn-panel "><div class="rbn-body"><div class="editor-multi-tools inline-box-layout-tools" role="group" aria-label="انتخاب، هم‌اندازه‌سازی و تراز گروهی کادرها">
             <div class="box-sub-group bsg-select" role="group" aria-label="انتخاب کادرهای صفحه">
               <span class="box-capsule-title">انتخاب</span>
               <button id="editorSelectAll" class="bt" type="button" title="انتخاب همهٔ کادرهای صفحه"><svg class="btn-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m9 12 2 2 4-4"/></svg><span>همه</span></button>
@@ -765,8 +763,8 @@
               <button id="editorAlignBottom" class="bt" type="button" title="تراز لبه‌های پایین کادرها"><svg class="btn-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="20" x2="20" y2="20"/><rect x="6" y="6" width="4" height="11" rx="1"/><rect x="14" y="10" width="4" height="7" rx="1"/></svg><span>پایین</span></button>
             </div>
             <span id="editorSelectionStatus" class="editor-selection-status" role="status">متنی انتخاب نشده</span>
-          </div>
-        </div>
+          </div></div><div class="rbn-cap">ابعاد و چیدمان</div></div></div>
+</div>
         <div class="inline-backing-fields" hidden aria-hidden="true">
           <select id="overlayMode" aria-label="متن روی تصویر"><option value="translation">ترجمه</option><option value="ocr">متن اصلی OCR</option><option value="none">بدون متن</option></select>
           <input id="inlineEditorSize" type="number" min="8" max="160" placeholder="خودکار" aria-label="اندازهٔ متن روی تصویر">
@@ -780,7 +778,7 @@
       </section>
     <div class="editor-body"><div class="editor-view"><div class="editor-preview"><div id="editorStage" title="فضای خالی تصویر را بکشید تا جابه‌جا شود"><canvas id="editorCanvas"></canvas><div id="editorGuides" aria-hidden="true"></div><div id="editorBoxes"></div></div></div>
 
-    </div><div class="editor-side"><details class="editor-help-details"><summary><svg class="btn-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg><span>راهنمای کوتاه ویرایش</span></summary><div class="editor-help">عنوان بالای پنجره شمارهٔ صفحه را به شکل «صفحهٔ ۲ از ۵» نشان می‌دهد و نام فایل با نگه‌داشتن ماوس روی همان عنوان دیده می‌شود. روی هر کادر در تصویر (چه خودکار و چه دستی) کلیک کنید و مستقیم تایپ کنید یا فونت، اندازه، رنگ و قالب‌بندی را تغییر دهید؛ تغییرها خودکار ذخیره می‌شوند. با دستگیرهٔ دایره‌ای بالای کادر آن را بچرخانید (با Shift روی مضرب ۱۵ درجه)، از بخش «شکل و چرخش» شکل‌های بیضی، کپسولی، لوزی، شش‌ضلعی یا ابر کمیک انتخاب کنید، یا روی مستطیل نقاط گرد داخل چهار گوشه را بکشید تا گوشه‌ها گرد شوند. برای ترجمهٔ تکی همان کادر از دکمهٔ «ترجمهٔ کادر» یا آیکون 🌐 روی کادر استفاده کنید. برای جابه‌جاکردن دقیق کادر آن را بکشید یا با کلیدهای جهت‌دار صفحه‌کلید یک‌پیکسل‌یک‌پیکسل (با Shift ده‌پیکسل) حرکتش دهید؛ با Ctrl+Z جابه‌جایی برمی‌گردد و با Ctrl+Shift+Z یا Ctrl+Y دوباره اعمال می‌شود. برای کپی کادر با تمام ویژگی‌ها از آیکون ⧉، کلیدهای Ctrl+C و Ctrl+V یا Ctrl+Shift+کشیدن استفاده کنید. هنگام کشیدن کادر، خط صورتیِ ضخیم نشان می‌دهد لبه یا مرکز آن با لبه‌ها و مرکزهای کادرهای دیگر و لبه‌های صفحه هم‌تراز شده و کادر کمی به آن می‌چسبد؛ اگر چند کادر هم‌زمان هم‌تراز باشند همهٔ خطوط با هم دیده می‌شوند. خط‌چین یعنی ترازِ مرکزها و خط ممتد یعنی ترازِ لبه‌ها. هنگام تغییر اندازه، اندازهٔ زندهٔ عرض×ارتفاع کنار کادر نمایش داده می‌شود و اگر به اندازهٔ یکی از کادرهای دیگر برسد خط زرد اندازه می‌آید. برای جابه‌جایی آزاد و بی‌چسبیدن، هنگام کشیدن کلید Alt را نگه دارید. ابزارهای کادر به‌طور پیش‌فرض فقط آیکون‌اند تا جای کمتری بگیرند؛ با نگه‌داشتن ماوس روی هر آیکون توضیحش دیده می‌شود و با دکمهٔ سطر‌بندی کنار «نما» می‌توانید برچسب‌های متنی را برگردانید. <button id="editorOpenFullHelpBtn" class="bt editor-open-help-btn" type="button"><svg class="btn-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg><span>بازکردن راهنمای کامل ویرایشگر (F1)</span></button></div></details><div id="blockList"></div></div></div>
+    </div><div class="editor-side"><details class="editor-help-details"><summary><svg class="btn-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg><span>راهنمای کوتاه ویرایش</span></summary><div class="editor-help">عنوان بالای پنجره شمارهٔ صفحه را به شکل «صفحهٔ ۲ از ۵» نشان می‌دهد و نام فایل با نگه‌داشتن ماوس روی همان عنوان دیده می‌شود. روی هر کادر در تصویر (چه خودکار و چه دستی) کلیک کنید و مستقیم تایپ کنید یا فونت، اندازه، رنگ و قالب‌بندی را تغییر دهید؛ تغییرها خودکار ذخیره می‌شوند. با دستگیرهٔ دایره‌ای بالای کادر آن را بچرخانید (با Shift روی مضرب ۱۵ درجه)، از بخش «شکل و چرخش» شکل‌های بیضی، کپسولی، لوزی، شش‌ضلعی یا ابر کمیک انتخاب کنید، یا روی مستطیل نقاط گرد داخل چهار گوشه را بکشید تا گوشه‌ها گرد شوند. برای ترجمهٔ تکی همان کادر از دکمهٔ «ترجمهٔ کادر» یا آیکون 🌐 روی کادر استفاده کنید. برای جابه‌جاکردن دقیق کادر آن را بکشید یا با کلیدهای جهت‌دار صفحه‌کلید یک‌پیکسل‌یک‌پیکسل (با Shift ده‌پیکسل) حرکتش دهید؛ با Ctrl+Z جابه‌جایی برمی‌گردد و با Ctrl+Shift+Z یا Ctrl+Y دوباره اعمال می‌شود. برای کپی کادر با تمام ویژگی‌ها از آیکون ⧉، کلیدهای Ctrl+C و Ctrl+V یا Ctrl+Shift+کشیدن استفاده کنید. هنگام کشیدن کادر، خط صورتیِ ضخیم نشان می‌دهد لبه یا مرکز آن با لبه‌ها و مرکزهای کادرهای دیگر و لبه‌های صفحه هم‌تراز شده و کادر کمی به آن می‌چسبد؛ اگر چند کادر هم‌زمان هم‌تراز باشند همهٔ خطوط با هم دیده می‌شوند. خط‌چین یعنی ترازِ مرکزها و خط ممتد یعنی ترازِ لبه‌ها. هنگام تغییر اندازه، اندازهٔ زندهٔ عرض×ارتفاع کنار کادر نمایش داده می‌شود و اگر به اندازهٔ یکی از کادرهای دیگر برسد خط زرد اندازه می‌آید. برای جابه‌جایی آزاد و بی‌چسبیدن، هنگام کشیدن کلید Alt را نگه دارید. ابزارهای کادر در سه تب «خانه»، «درج» و «چیدمان» چیده شده‌اند تا جای کمتری بگیرند؛ با نگه‌داشتن ماوس روی هر آیکون نامش دیده می‌شود و با دکمهٔ سطر‌بندی کنار «نما» می‌توانید به ردیف تخت برگردید. <button id="editorOpenFullHelpBtn" class="bt editor-open-help-btn" type="button"><svg class="btn-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg><span>بازکردن راهنمای کامل ویرایشگر (F1)</span></button></div></details><div id="blockList"></div></div></div>
   </dialog>
 
   <dialog id="cropDialog" class="dlg crop-dialog">
@@ -1097,14 +1095,14 @@
     </div>
   </div>
   <div id="toast" role="status" popover="manual"></div>
-<script src="/typeset.js?v=4.93"></script>
-<script src="/groups.js?v=4.93"></script>
-<script src="/rich-sanitize.js?v=4.93"></script>
-<script src="/rich-editor.js?v=4.93"></script>
-<script src="/inline-edit-session.js?v=4.93"></script>
-<script src="/help-guide.js?v=4.93"></script>
-<script src="/document-enhancement.js?v=4.93"></script>
-<script src="/ocr-profiles.js?v=4.93"></script>
-<script src="/app.js?v=4.93"></script>
+<script src="/typeset.js?v=4.94"></script>
+<script src="/groups.js?v=4.94"></script>
+<script src="/rich-sanitize.js?v=4.94"></script>
+<script src="/rich-editor.js?v=4.94"></script>
+<script src="/inline-edit-session.js?v=4.94"></script>
+<script src="/help-guide.js?v=4.94"></script>
+<script src="/document-enhancement.js?v=4.94"></script>
+<script src="/ocr-profiles.js?v=4.94"></script>
+<script src="/app.js?v=4.94"></script>
 </body>
 </html>

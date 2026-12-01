@@ -6600,6 +6600,24 @@ function nudgeSelectedEditorBlocks(event) {
 // button and a screen reader still reads it — nothing becomes icon-only in the
 // accessibility tree.
 const EDITOR_ICON_TOOLBAR_KEY = 'hasaya.editorIconToolbar';
+// The ribbon keeps every tool in the DOM; a tab only decides which band is
+// visible. Delegated from the container so it survives re-renders.
+function selectEditorRibbonTab(key) {
+  const ribbon = document.querySelector('#inlineEditor [data-rbn]');
+  if (!ribbon) return false;
+  const known = [...ribbon.querySelectorAll('[data-rbn-tab]')].some((tab) => tab.dataset.rbnTab === key);
+  // An unknown key must never blank the ribbon: it would hide every band and
+  // leave the user with an empty toolbar and no way back except a reload.
+  if (!known) return false;
+  ribbon.querySelectorAll('[data-rbn-tab]').forEach((tab) => {
+    tab.setAttribute('aria-selected', tab.dataset.rbnTab === key ? 'true' : 'false');
+  });
+  ribbon.querySelectorAll('[data-rbn-band]').forEach((band) => {
+    band.classList.toggle('is-on', band.dataset.rbnBand === key);
+  });
+  return true;
+}
+
 function editorToolbarPrefersIcons() {
   try {
     const stored = localStorage.getItem(EDITOR_ICON_TOOLBAR_KEY);
@@ -10566,7 +10584,13 @@ function bindEvents() {
   });
   $('editorRevert').addEventListener('click', () => revertEditor().catch((error) => toast(error.message, true)));
   $('editorDialog').addEventListener('cancel', (event) => { event.preventDefault(); if (classicEditor?.hasOpenModal?.()) classicEditor.closeModal(); else if (imageOverview) exitImageOverview().catch((error) => toast(error.message, true)); else if (inlineDraft) closeInlineEditor(); else closeEditor(false).catch((error) => toast(error.message, true)); });
-  $('inlineEditorApply').addEventListener('click', applyInlineEditor);
+  // The "پایان ویرایش کادر" button is gone: saving is done from the top bar.
+  // The handler stays guarded so old cached markup cannot throw.
+  $('inlineEditorApply')?.addEventListener('click', applyInlineEditor);
+  document.querySelector('#inlineEditor [data-rbn]')?.addEventListener('click', (event) => {
+    const tab = event.target.closest('[data-rbn-tab]');
+    if (tab) selectEditorRibbonTab(tab.dataset.rbnTab);
+  });
   $('inlinePreview').addEventListener('mousedown', (event) => event.preventDefault());
   $('inlinePreview').addEventListener('click', () => setInlineOutputPreview(inlineDraft ? !inlineDraft.showOutput : undefined));
   $('inlineEditorCancel').addEventListener('click', () => closeInlineEditor(true));
