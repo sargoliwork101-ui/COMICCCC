@@ -588,6 +588,23 @@ function check(name, condition, detail = null) {
   const css = fs.readFileSync(path.join(root, 'style.css'), 'utf8');
   const unselectedRules = css.match(/\.item:not\(\.selected\) \.tw\{[^}]*\}/g) || [];
   check('unselected thumbnails are visibly gray without a bright override', unselectedRules.some((rule) => rule.includes('grayscale(')) && unselectedRules.every((rule) => !rule.includes('filter:none')));
+  // --- ribbon CSS guards: these bugs are invisible to DOM assertions ---
+  // A bare `.rbn-band.is-on{display:flex}` used to override the collapsed
+  // state, so the pin did nothing. The band may only be shown while open.
+  // must be a rule that *starts* with .rbn-band.is-on, not the .rbn.is-open one
+  const bareBand = css.match(/(?:^|\})\s*\.rbn-band\.is-on\s*\{[^}]*display\s*:\s*flex/gi) || [];
+  check('a collapsed ribbon really hides its bands (no bare .is-on rule)',
+    bareBand.length === 0, bareBand.join(' '));
+  check('the active band is shown only through .rbn.is-open',
+    /\.rbn\.is-open\s+\.rbn-band\.is-on\s*\{[^}]*display\s*:\s*flex/.test(css));
+  check('the band is hidden by default', /\.rbn-band\{[^}]*display\s*:\s*none/.test(css));
+  // the shell must hug its content instead of stretching
+  check('the ribbon shell has no fixed height', !/\.rbn\{[^}]*height\s*:\s*\d/.test(css));
+  check('the ribbon body is compact', /\.rbn-body\{[^}]*min-height\s*:\s*28px/.test(css));
+  check('panel captions stay on one line', /\.rbn-cap\{[^}]*white-space\s*:\s*nowrap/.test(css));
+  check('ribbon buttons share one compact size',
+    /\.rbn \.bt[^{]*\{[^}]*height\s*:\s*26px/.test(css));
+
   check('model cards are in one vertical column', /\.model-group-grid\{[^}]*grid-template-columns:minmax\(0,1fr\)/.test(css));
   check('dialog headers remain sticky', /\.dlg>\.dialog-head\{[^}]*position:sticky/.test(css));
   check('success activity keeps readable message text', /\.activity-line\.success\{color:var\(--text\)\}/.test(css));
