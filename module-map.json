@@ -1,0 +1,519 @@
+{
+  "schema": 1,
+  "guide": "MODULES.md",
+  "updated": "2026-12-01",
+  "watchedExtensions": [
+    ".js",
+    ".cjs",
+    ".mjs",
+    ".py",
+    ".html",
+    ".css",
+    ".json",
+    ".bat",
+    ".toml"
+  ],
+  "ignore": [
+    "extension/vendor/**",
+    "extension/assets/**",
+    "node_modules/**",
+    "package-lock.json",
+    ".git/**",
+    ".arena/**",
+    ".venv/**",
+    "python_app/.venv/**",
+    "python_app/.data/**",
+    "**/__pycache__/**",
+    "**/.pytest_cache/**",
+    "htmlcov/**",
+    "dist/**",
+    "build/**",
+    ".cache/**"
+  ],
+  "modules": [
+    {
+      "id": "root-config",
+      "title": "پیکربندی ریشهٔ مخزن",
+      "purpose": "فرمان‌های npm و قواعد ایستای کد. هر ابزار تازه‌ای که به اجرای تست یا lint اضافه می‌شود اینجا ثبت می‌شود و فهرست نام‌های سراسری مشترک اسکریپت‌های افزونه در eslint.config.mjs نگه داشته می‌شود.",
+      "entry": [
+        "npm test",
+        "npm run lint",
+        "npm run test:studio"
+      ],
+      "rules": [
+        "نام‌های سراسری مشترک اسکریپت‌ها فقط در eslint.config.mjs اضافه شوند، نه با کامنت disable."
+      ],
+      "files": {
+        "package.json": "فرمان‌های npm، نسخهٔ بستهٔ افزونه و ابزارهای dev (jsdom، eslint، puppeteer)",
+        "eslint.config.mjs": "قواعد باگ‌یاب ESLint و فهرست نام‌های سراسری مشترک بین اسکریپت‌های کلاسیک افزونه",
+        "module-map.json": "همین فهرست ماشینی ماژول‌ها؛ تست نگهبان آن را با فایل‌های واقعی می‌سنجد"
+      }
+    },
+    {
+      "id": "extension-shell",
+      "title": "پوستهٔ افزونهٔ Chrome",
+      "purpose": "نقطهٔ ورود افزونه: مجوزها، نسخه، service worker و مسیر صفحه‌ها. background.js مغز پس‌زمینه است: تشخیص صفحه، اجرای روش‌های جمع‌آوری (اسکرول / ورق‌زدن خودکار / دستی)، مسیر اختصاصی Google Books و ردوبدل پیام بین popup و تب پیش‌نمایش.",
+      "entry": [
+        "chrome://extensions → Load unpacked",
+        "popup → شروع و پیش‌نمایش"
+      ],
+      "rules": [
+        "افزودن مجوز تازه به manifest باید در MODULES.md و راهنمای داخل برنامه هم توضیح داده شود.",
+        "background.js نباید به DOM صفحه وابسته شود؛ کارهای صفحه با scripting/content انجام می‌شود."
+      ],
+      "files": {
+        "extension/manifest.json": "مجوزها، نسخه (۳.۳۶)، service worker، آیکون‌ها و CSP",
+        "extension/src/background.js": "پس‌زمینه: ناوبری/ورق‌زدن، جمع‌آوری تصویر، مسیر Google Books، پیام‌ها و ذخیرهٔ job"
+      }
+    },
+    {
+      "id": "extension-core",
+      "title": "هستهٔ مشترک افزونه",
+      "purpose": "منطق خالص و قابل‌تست افزونه که به ظاهر وابسته نیست: ساخت PDF، خواندن متن تصویر (Tesseract)، جای‌گذاری متن فارسی روی تصویر، ترجمهٔ آنلاین، ترجمهٔ AI، دستکاری ایمن متن صفحه، انبار IndexedDB تبدیل PDF و انبار موقت تصویرها.",
+      "entry": [
+        "از viewer/popup با نام‌های سراسری PdfBuilder، OcrTools، Typeset، TranslateTools، AiTranslateTools، PDFImportStore، ItemBank"
+      ],
+      "rules": [
+        "این فایل‌ها نباید به DOM یا chrome.* وابسته شوند (به‌جز ذخیره‌سازها) تا در node/jsdom تست‌پذیر بمانند.",
+        "API هر ماژول با نام سراسری همان فایل منتشر می‌شود؛ نام تابع‌ها را بدون به‌روزکردن مصرف‌کننده‌ها عوض نکن."
+      ],
+      "files": {
+        "extension/src/core/pdfbuilder.js": "ساخت PDF از تصویرها (هر تصویر یک صفحه، چسبیده یا اندازهٔ یکسان)",
+        "extension/src/core/ocr.js": "OCR محلی با Tesseract و گروه‌بندی خط‌ها به حباب/بلوک",
+        "extension/src/core/typeset.js": "پاک‌کردن متن قدیمی و نوشتن ترجمهٔ فارسی روی تصویر",
+        "extension/src/core/translate.js": "ترجمهٔ آنلاین (Google با جایگزین MyMemory)",
+        "extension/src/core/ai-translate.js": "ترجمه با سرویس AI انتخابی کاربر (Gemini/OpenAI/OpenRouter/AvalAI)",
+        "extension/src/core/page-translation.js": "کمکی‌های ایمن متن صفحه برای کپی ترجمه‌شده (بدون بازنویسی HTML)",
+        "extension/src/core/pdf-import-store.js": "انبار IndexedDB بین تب پیش‌نمایش و تب تبدیل PDF",
+        "extension/src/core/item-bank.js": "انبار موقت تصویرها روی دیسک برای کتاب‌های بلند (IndexedDB)"
+      }
+    },
+    {
+      "id": "extension-popup",
+      "title": "پنجرهٔ popup افزونه",
+      "purpose": "پنجرهٔ کوچک روی آیکون افزونه: انتخاب روش جمع‌آوری، حداکثر صفحه، جستجوی عمیق، انتخابگر دستی، شروع کار، بررسی به‌روزرسانی و ورود به «تبدیل PDF به تصویر».",
+      "entry": [
+        "کلیک روی آیکون افزونه"
+      ],
+      "rules": [
+        "popup فقط تنظیم می‌کند و job را در chrome.storage.local می‌گذارد؛ جمع‌آوری واقعی در background.js و تب پیش‌نمایش است.",
+        "متن دکمه‌ها و پیام‌ها باید با راهنمای افزونه هم‌خوان بماند."
+      ],
+      "files": {
+        "extension/src/popup/popup.html": "ساختار پنجرهٔ popup و همهٔ کنترل‌های شروع",
+        "extension/src/popup/popup.css": "ظاهر popup در تم روشن/تیره",
+        "extension/src/popup/popup.js": "منطق popup: ساخت job، انتخاب روش، بررسی صفحه و پیام‌ها",
+        "extension/src/popup/update.js": "بررسی نسخهٔ تازه از GitHub و دانلود ZIP با تأیید کاربر",
+        "extension/src/popup/update-channel.js": "شاخهٔ مبنای بررسی به‌روزرسانی (main یا شاخهٔ ساخت)"
+      }
+    },
+    {
+      "id": "extension-viewer",
+      "title": "تب پیش‌نمایش و ویرایش",
+      "purpose": "قلب تجربهٔ کاربر: کارت‌های تصویر، انتخاب و ترتیب، گروه‌بندی، برش، بزرگ‌نمایی، ساخت PDF/تصاویر جدا، OCR و ترجمهٔ تصویرها، ویرایشگر متن روی تصویر و مدیریت حافظه برای کتاب‌های بلند.",
+      "entry": [
+        "viewer.html?job=... از popup"
+      ],
+      "rules": [
+        "منطق مشترک را در core بگذار، نه اینجا؛ این فایل‌ها فقط چیدمان و جریان رابط‌اند.",
+        "برای کتاب بلند، فایل تصویر را هرگز بی‌دلیل در RAM نگه ندار: از ensureItemBlob/loadFromDisk و releaseItemMemory استفاده کن.",
+        "هر رفتار تازه در viewer باید یک بررسی در tests/test-dom.js یا تست مرورگر داشته باشد."
+      ],
+      "files": {
+        "extension/src/viewer/viewer.html": "ساختار صفحهٔ پیش‌نمایش، کارت‌ها، پنجرهٔ خروجی، کراپ و لایت‌باکس",
+        "extension/src/viewer/viewer.css": "ظاهر شبکهٔ کارت‌ها و پنجره‌های پیش‌نمایش",
+        "extension/src/viewer/viewer.js": "جریان اصلی پیش‌نمایش: دریافت، کارت، ترتیب، گروه، کراپ، خروجی، بودجهٔ حافظه",
+        "extension/src/viewer/trans.js": "OCR/ترجمهٔ تصویرها و ویرایشگر متن روی تصویر",
+        "extension/src/viewer/output-dialog.js": "پنجرهٔ تنظیمات خروجی (نوع، گزینه‌ها، نام فایل)",
+        "extension/src/viewer/result-dialog.js": "پنجرهٔ گزارش پایان کار و دکمهٔ دانلود (فقط نمایش)"
+      }
+    },
+    {
+      "id": "extension-page-translator",
+      "title": "ترجمهٔ صفحهٔ وب",
+      "purpose": "اسکریپتی که فقط در «کپی» صفحه تزریق می‌شود: انتخاب پاراگراف با کلیک، ترجمهٔ انتخاب‌شده‌ها، نگه‌داشتن نسخه‌های قبلی و نوار پایین صفحه. صفحهٔ اصلی هرگز دست نمی‌خورد.",
+      "entry": [
+        "popup → ترجمهٔ همین صفحه (تب کپی)"
+      ],
+      "rules": [
+        "هیچ چیز در صفحهٔ اصلی تغییر نمی‌کند؛ فقط کپی.",
+        "کد، فرم، دکمه و صفحه‌های داخلی مرورگر ترجمه نمی‌شوند."
+      ],
+      "files": {
+        "extension/src/page-translator/content.js": "انتخاب و ترجمهٔ پاراگراف‌ها در کپی صفحه + نوار ترجمه"
+      }
+    },
+    {
+      "id": "extension-pdf-import",
+      "title": "تبدیل PDF به تصویر",
+      "purpose": "تب مستقل تبدیل PDF: هر صفحه با PDF.js به PNG می‌شود و از طریق IndexedDB به تب پیش‌نمایش برمی‌گردد تا انتخاب، ترتیب، برش، OCR و خروجی معمول روی آن کار کند. فایل به هیچ سروری نمی‌رود.",
+      "entry": [
+        "popup → تبدیل PDF به تصویر"
+      ],
+      "rules": [
+        "تبدیل در مرورگر انجام می‌شود؛ آپلود ممنوع.",
+        "سقف ابعاد/حافظهٔ صفحه‌های بزرگ حفظ شود."
+      ],
+      "files": {
+        "extension/src/pdf-import/pdf-import.html": "ساختار صفحهٔ تبدیل PDF",
+        "extension/src/pdf-import/pdf-import.css": "ظاهر صفحهٔ تبدیل PDF",
+        "extension/src/pdf-import/pdf-import.js": "خواندن PDF با PDF.js، رندر صفحه‌ها و تحویل به پیش‌نمایش"
+      }
+    },
+    {
+      "id": "extension-ai-settings",
+      "title": "تنظیمات API هوش مصنوعی",
+      "purpose": "صفحهٔ افزونه برای واردکردن مدل و کلید هر سرویس، افزودن چند کلید، تست اتصال و ذخیره در حافظهٔ محلی مرورگر. متن کمیک یا صفحه هرگز برای «تست» فرستاده نمی‌شود.",
+      "entry": [
+        "popup → آیکون چرخ‌دنده"
+      ],
+      "rules": [
+        "کلیدها فقط در chrome.storage.local و هرگز در کد یا خروجی‌ها.",
+        "تست اتصال باید با جملهٔ ثابت باشد، نه متن کاربر."
+      ],
+      "files": {
+        "extension/src/ai-settings/settings.html": "ساختار صفحهٔ تنظیمات API",
+        "extension/src/ai-settings/settings.css": "ظاهر صفحهٔ تنظیمات API",
+        "extension/src/ai-settings/settings.js": "ذخیره/حذف کلیدها، انتخاب مدل و تست اتصال هر سرویس"
+      }
+    },
+    {
+      "id": "extension-help",
+      "title": "راهنمای داخلی افزونه",
+      "purpose": "راهنمای کامل و جست‌وجوپذیر افزونه (۸ فصل) که از منوی همهٔ صفحه‌ها باز می‌شود. هر قابلیت تازه باید هم‌زمان اینجا ثبت شود.",
+      "entry": [
+        "آیکون راهنما در هر صفحهٔ افزونه"
+      ],
+      "rules": [
+        "هیچ قابلیتی بدون مدخل در این راهنما منتشر نمی‌شود."
+      ],
+      "files": {
+        "extension/src/help/help.html": "متن ۸ فصل راهنما (جمع‌آوری، مرتب‌سازی، خروجی، OCR، ترجمهٔ وب، PDF، حریم خصوصی، رفع اشکال)",
+        "extension/src/help/help.css": "ظاهر راهنما",
+        "extension/src/help/help.js": "فصل‌بندی، جست‌وجو و ناوبری راهنما"
+      }
+    },
+    {
+      "id": "extension-shared",
+      "title": "ظاهر مشترک صفحه‌های افزونه",
+      "purpose": "استایل و اسکریپت مشترک صفحه‌های افزونه: تم روشن/تیره، سربرگ، دکمه‌ها و لینک راهنما؛ هیچ داده‌ای از کاربر نمی‌خواند.",
+      "entry": [
+        "همهٔ صفحه‌های افزونه"
+      ],
+      "rules": [
+        "تغییر ظاهر باید هر پنج صفحه را با هم هماهنگ نگه دارد (تست ظاهری دارد)."
+      ],
+      "files": {
+        "extension/src/shared/style.css": "پایهٔ ظاهر: رنگ‌ها، تایپوگرافی و اجزای مشترک",
+        "extension/src/shared/studio-ui.css": "هم‌شکلی صفحه‌های افزونه با ظاهر Studio",
+        "extension/src/shared/studio-ui.js": "اسکریپت مشترک ظاهر (انتخاب تم و لینک راهنما)"
+      }
+    },
+    {
+      "id": "studio-entry",
+      "title": "ورود و اجرای Studio",
+      "purpose": "نقطهٔ ورود برنامهٔ دسکتاپ: run.py، __main__.py، ساختار بستهٔ پایتون، نسخهٔ برنامه و فایل‌های اجرای ویندوز. اینجا فقط راه‌اندازی و انتخاب مرورگر/پورت است، نه منطق کار.",
+      "entry": [
+        "run.py",
+        "start_windows.bat",
+        "hasaya-studio (pyproject)"
+      ],
+      "rules": [
+        "نسخهٔ APP_VERSION و __version__ باید هم‌خوان بمانند (تست دارد).",
+        "هیچ منطق کاری در این فایل‌ها اضافه نشود؛ فقط راه‌اندازی."
+      ],
+      "files": {
+        "python_app/run.py": "اجرای برنامه از سورس، مدیریت مسیر import و حالت worker",
+        "python_app/pyproject.toml": "بسته، نسخه، وابستگی‌ها و تنظیمات pytest",
+        "python_app/comic_studio/__init__.py": "نام و نسخهٔ برنامه (APP_VERSION و __version__)",
+        "python_app/comic_studio/__main__.py": "راه‌اندازی سرور، انتخاب پورت، باز کردن مرورگر و آرگومان‌ها",
+        "python_app/start_windows.bat": "اجرای برنامه در ویندوز",
+        "python_app/start_windows_admin.bat": "اجرای برنامه با دسترسی مدیر در ویندوز",
+        "python_app/start_license_manager.bat": "اجرای پنل مدیریت مجوز برای فروشنده",
+        "python_app/build_windows_offline.bat": "ساخت بستهٔ نصب آفلاین ویندوز",
+        "python_app/vendor_contact.json": "اطلاعات تماس پشتیبانی که در برنامه نمایش داده می‌شود"
+      }
+    },
+    {
+      "id": "studio-api",
+      "title": "سرور و API برنامهٔ Studio",
+      "purpose": "لایهٔ HTTP برنامهٔ محلی: همهٔ مسیرهای /api، اعتبارسنجی ورودی، رویدادهای پیشرفت (SSE)، ردیابی تب‌ها و انتخاب مرورگر. هیچ کار سنگینی اینجا انجام نمی‌شود؛ فراخوانی ماژول‌های تخصصی است.",
+      "entry": [
+        "127.0.0.1:8765 (فقط localhost)"
+      ],
+      "rules": [
+        "هر مسیر تازه باید اعتبارسنجی ورودی و پیام خطای فارسی داشته باشد.",
+        "هیچ پاسخ ۵۰۰ ناخواسته؛ خطاها به ۴۰۰/۴۰۳/۴۰۴ با پیام روشن تبدیل شوند.",
+        "فقط به localhost گوش بده و Host را بررسی کن (DNS rebinding)."
+      ],
+      "files": {
+        "python_app/comic_studio/main.py": "تعریف همهٔ مسیرهای API (پروژه، آپلود، OCR، ترجمه، خروجی، بک‌آپ، مجوز)",
+        "python_app/comic_studio/schemas.py": "مدل‌های ورودی/خروجی و پیش‌فرض‌های پیکربندی",
+        "python_app/comic_studio/activity.py": "فید فعالیت، پیشرفت و لغو کار (context-local)",
+        "python_app/comic_studio/sessions.py": "ردیابی تب‌های مرورگر و بستن تمیز برنامه",
+        "python_app/comic_studio/browser.py": "انتخاب و باز کردن مرورگر دلخواه کاربر"
+      }
+    },
+    {
+      "id": "studio-storage",
+      "title": "ذخیره‌سازی و مسیرها",
+      "purpose": "همهٔ چیزهایی که روی دیسک می‌نشیند: محل داده (پیش‌فرض یا انتخابی کاربر)، نوشتن اتمیک پروژه، بک‌آپ/بازیابی بسته‌بندی‌شده، نتایج منتظر بررسی و بودجهٔ منبع سیستم.",
+      "entry": [
+        "از main.py و ماژول‌های دیگر"
+      ],
+      "rules": [
+        "نوشتن فایل فقط اتمیک (atomic_json/atomic_bytes)؛ نوشتن مستقیم ممنوع.",
+        "نام کاربر هرگز بی‌بررسی به مسیر تبدیل نشود (خروج از پوشهٔ پروژه).",
+        "بک‌آپ باید کران‌دار باشد (سقف حجم/تعداد) و مسیر بیرونی را رد کند."
+      ],
+      "files": {
+        "python_app/comic_studio/paths.py": "محل داده، مسیر پروژه‌ها، جابه‌جایی پوشهٔ داده و انتخاب پوشه",
+        "python_app/comic_studio/store.py": "خواندن/نوشتن پروژه، نوشتن اتمیک، import تصویر/PDF و ساختار داده",
+        "python_app/comic_studio/backup.py": "ساخت و بازیابی بک‌آپ ZIP با سقف حجم و بررسی مسیر",
+        "python_app/comic_studio/pending_results.py": "نتایج ذخیره‌شده که منتظر تصمیم کاربرند",
+        "python_app/comic_studio/resources.py": "بودجهٔ CPU و RAM انتخابی کاربر"
+      }
+    },
+    {
+      "id": "studio-ocr",
+      "title": "موتور OCR",
+      "purpose": "خواندن متن از تصویر: موتورهای سبک و سنگین، پروسهٔ جداگانهٔ PP-OCR، فیلترهای تصویری، گروه‌بندی خطوط به حباب/بند، پروفایل‌های OCR، اصلاح فارسی پس از OCR، OCR جدول و پیش‌پردازش کتاب/مقاله.",
+      "entry": [
+        "main.py → /api/ocr، پنل OCR رابط"
+      ],
+      "rules": [
+        "مدل بدون کلیک کاربر دانلود نشود.",
+        "اصل تصویر کاربر تغییر نکند؛ فیلترها فقط روی نسخهٔ موقت اجرا شوند.",
+        "کار سنگین در پروسهٔ جدا انجام شود تا رابط قفل نشود."
+      ],
+      "files": {
+        "python_app/comic_studio/ocr.py": "هستهٔ OCR: موتورها، زبان‌ها، خواندن و ادغام خط‌ها",
+        "python_app/comic_studio/ocr_worker.py": "worker مستقل OCR و مدیریت مدل‌ها",
+        "python_app/comic_studio/ocr_managed.py": "پروسه‌های موازی، شمارش worker و آزادکردن حافظه",
+        "python_app/comic_studio/rapid_process.py": "پروسهٔ پایدار PP-OCR برای خواندن پشت‌سرهم",
+        "python_app/comic_studio/ocr_filters.py": "فیلترهای اختیاری پیش از OCR (کنتراست، شارپ، بزرگ‌نمایی)",
+        "python_app/comic_studio/ocr_grouping.py": "گروه‌بندی خطوط به حباب کمیک یا بند کتاب",
+        "python_app/comic_studio/ocr_profiles.py": "پروفایل‌های نام‌دار تنظیمات OCR",
+        "python_app/comic_studio/persian_ocr_post.py": "اصلاح واژگانی و نیم‌فاصلهٔ متن فارسی پس از OCR",
+        "python_app/comic_studio/table_ocr.py": "OCR جدول‌های فارسی/عربی سلول‌به‌سلول",
+        "python_app/comic_studio/document_enhancement.py": "پیش‌پردازش اختیاری کتاب و مقاله"
+      }
+    },
+    {
+      "id": "studio-translation",
+      "title": "ترجمه",
+      "purpose": "ترجمهٔ متن OCR: انتخاب سرویس (رایگان یا AI)، برنامه‌ریزی درخواست، بودجه و خلاصهٔ متن برای صفحه‌های طولانی، آماده‌سازی متن و ترجمهٔ آفلاین با NLLB.",
+      "entry": [
+        "main.py → /api/translate، پنل ترجمه"
+      ],
+      "rules": [
+        "کلیدها فقط محلی؛ در خروجی و لاگ نیایند.",
+        "متن صفحه بدون اقدام کاربر به سرویس خارجی نرود.",
+        "شکست ترجمه نباید متن اصلی یا ترجمه‌های قبلی را پاک کند."
+      ],
+      "files": {
+        "python_app/comic_studio/translation.py": "همهٔ موتورهای ترجمه (رایگان، Gemini، OpenAI، OpenRouter، AvalAI)",
+        "python_app/comic_studio/translation_plan.py": "برنامه‌ریزی درخواست‌ها، پیش‌نمایش دقیق و امضای تأیید",
+        "python_app/comic_studio/context_budget.py": "سنجش و محدودکردن حجم درخواست ترجمهٔ حافظه‌دار",
+        "python_app/comic_studio/context_run.py": "ترجمهٔ مرحله‌ای صفحه‌ها با خلاصهٔ غلتان",
+        "python_app/comic_studio/text_preparation.py": "آماده‌سازی واحدهای ترجمه (بند، جمله)",
+        "python_app/comic_studio/local_nmt.py": "ترجمهٔ آفلاین NLLB با CTranslate2"
+      }
+    },
+    {
+      "id": "studio-export",
+      "title": "خروجی‌ها",
+      "purpose": "ساخت فایل نهایی: PDF، ZIP تصویر، TXT، DOCX و PPTX با حفظ قالب‌بندی، کراپ، واترمارک و چیدمان صفحه.",
+      "entry": [
+        "main.py → /api/export، پنجرهٔ خروجی"
+      ],
+      "rules": [
+        "فایل نیمه‌کاره هرگز به کاربر داده نشود (نوشتن اتمیک + بررسی حجم).",
+        "نام فایل/پوشه پاک‌سازی شود (نویسه‌های ممنوع ویندوز و نام‌های رزرو).",
+        "تغییر در خروجی باید با تست امضای فایل (PDF/zip/docx) سنجیده شود."
+      ],
+      "files": {
+        "python_app/comic_studio/exporter.py": "ساخت PDF/ZIP/TXT/DOCX/PPTX از صفحه‌ها و کادرهای ترجمه",
+        "python_app/comic_studio/watermark_render.py": "واترمارک متنی/لوگو روی خروجی‌ها"
+      }
+    },
+    {
+      "id": "studio-license",
+      "title": "مجوز و کنترل دسترسی",
+      "purpose": "مجوز آفلاین وابسته به سخت‌افزار: آزمایش ۲۴ ساعته، اشتراک زمانی، امضای Ed25519، مقاومت در برابر عقب‌کشیدن ساعت و رمز ورود محلی. کلید خصوصی فروشنده در مخزن نیست.",
+      "entry": [
+        "__main__.py و main.py → بررسی وضعیت مجوز"
+      ],
+      "rules": [
+        "کلید خصوصی یا فایل مجوز ساخته‌شده هرگز commit نشود.",
+        "هر خطای مجوز باید پیام فارسی روشن بدهد، نه کرش.",
+        "تغییر در این ماژول حتماً تست امنیتی بگیرد."
+      ],
+      "files": {
+        "python_app/comic_studio/license_guard.py": "منطق مجوز، آزمایش ۲۴ ساعته و ضد دستکاری ساعت",
+        "python_app/comic_studio/_public_key.py": "کلید عمومی تأیید امضای مجوز (بدون کلید خصوصی)",
+        "python_app/comic_studio/_vendor_config.py": "اطلاعات تماس فروشنده برای نمایش در برنامه"
+      }
+    },
+    {
+      "id": "studio-ui",
+      "title": "رابط کاربری Studio (مرورگر)",
+      "purpose": "کل صفحهٔ برنامه در مرورگر: شبکهٔ صفحه‌ها، پنل OCR/ترجمه، ویرایشگر متن روی تصویر، ریبون ابزارها، پنجره‌های خروجی و راهنمای داخلی برنامه.",
+      "entry": [
+        "python_app/comic_studio/static/index.html"
+      ],
+      "rules": [
+        "متن تمام‌فارسی هرگز dir=\"ltr\" نگیرد؛ برچسب لاتین بماند.",
+        "هر دکمه/کنترل تازه در help-guide.js هم توضیح داده شود.",
+        "HTML ایمن از rich-sanitize.js رد شود؛ innerHTML خام ممنوع.",
+        "کش‌شکنی (?v=) همهٔ اسکریپت‌ها با APP_VERSION هم‌خوان بماند (تست دارد)."
+      ],
+      "files": {
+        "python_app/comic_studio/static/index.html": "ساختار کل صفحهٔ برنامه (نوارها، پنل‌ها، پنجره‌ها)",
+        "python_app/comic_studio/static/style.css": "ظاهر برنامه و تم روشن/تیره",
+        "python_app/comic_studio/static/app.js": "منطق اصلی رابط: شبکهٔ صفحه‌ها، OCR، ترجمه، ویرایش و خروجی",
+        "python_app/comic_studio/static/groups.js": "قواعد خالص گروه‌بندی صفحه‌ها",
+        "python_app/comic_studio/static/typeset.js": "جای‌گذاری متن روی تصویر در رابط",
+        "python_app/comic_studio/static/rich-editor.js": "ویرایشگر متن کلاسیک (بولد/ایتالیک/اندازه/رنگ)",
+        "python_app/comic_studio/static/rich-editor.css": "ظاهر ویرایشگر متن",
+        "python_app/comic_studio/static/rich-sanitize.js": "پاک‌سازی HTML ایمن مشترک ویرایشگر و رندر",
+        "python_app/comic_studio/static/inline-edit-session.js": "وضعیت تراکنشی ویرایش مستقیم روی تصویر",
+        "python_app/comic_studio/static/ocr-profiles.js": "رابط پروفایل‌های OCR",
+        "python_app/comic_studio/static/document-enhancement.js": "رابط پیش‌پردازش کتاب و مقاله",
+        "python_app/comic_studio/static/help-guide.js": "متن و ساختار راهنمای داخلی Studio (مرجع قابلیت‌ها)"
+      }
+    },
+    {
+      "id": "seller-tools",
+      "title": "ابزارهای فروشنده و بسته‌بندی",
+      "purpose": "ابزارهایی که کاربر عادی اجرا نمی‌کند: پنل صدور/مدیریت مجوز و سازندهٔ بستهٔ نصب آفلاین ویندوز.",
+      "entry": [
+        "license_tool/manager.py",
+        "offline_packaging/build_offline_package.py"
+      ],
+      "rules": [
+        "هیچ کلید خصوصی در این پوشه‌ها commit نشود (gitignore دارد).",
+        "سازندهٔ بسته نباید بدون مدل‌های OCR بسته بسازد."
+      ],
+      "files": {
+        "python_app/license_tool/__init__.py": "شناسهٔ بستهٔ ابزار فروشنده",
+        "python_app/license_tool/manager.py": "پنل محلی صدور و مدیریت مجوز سخت‌افزاری",
+        "python_app/license_tool/start_license_manager.bat": "اجرای پنل مجوز در ویندوز",
+        "python_app/offline_packaging/__init__.py": "شناسهٔ بستهٔ بسته‌بندی",
+        "python_app/offline_packaging/build_offline_package.py": "ساخت بستهٔ آفلاین (PyInstaller + نصب‌کننده) با بررسی مدل‌ها"
+      }
+    },
+    {
+      "id": "quality-scripts",
+      "title": "اسکریپت‌های کیفیت",
+      "purpose": "اجراکنندهٔ تست تجمیعی و ابزارهای تولید مستندات. این‌ها هیچ‌وقت برنامهٔ نصب‌شدهٔ کاربر را اجرا نمی‌کنند و فقط تست و مستند می‌سازند.",
+      "entry": [
+        "npm run test:studio",
+        "npm run docs:modules"
+      ],
+      "rules": [
+        "ترتیب و فهرست مجموعه‌های تست را از اینجا حذف نکن؛ فقط اضافه کن.",
+        "تولید مستندات باید فقط بین نشانه‌های modules:begin/end بنویسد."
+      ],
+      "files": {
+        "scripts/studio-checks.cjs": "اجراکنندهٔ همهٔ مجموعه‌های تست و جمع‌بندی نتیجه",
+        "scripts/build-modules-doc.cjs": "تولید جدول ماژول‌ها در MODULES.md از module-map.json (حالت --check هم دارد)"
+      }
+    },
+    {
+      "id": "extension-tests",
+      "title": "تست‌های افزونه",
+      "purpose": "تست‌های Node/jsdom/کرومیوم برای افزونه. هر فایل رفتار یک بخش را می‌سنجد و همه باید در npm test ثبت شده باشند (نگهبان دارد).",
+      "entry": [
+        "npm test",
+        "npm run test:extension-browser"
+      ],
+      "rules": [
+        "هر باگ رفع‌شده یک بررسی تازه در همین پوشه می‌گیرد.",
+        "فایل تست یتیم (ثبت‌نشده در npm test) مجاز نیست."
+      ],
+      "files": {
+        "tests/test-smoke.js": "تست دودی منطق خالص: PdfBuilder، OCR، Typeset، ترجمه",
+        "tests/test-dom.js": "jsdom کامل پیش‌نمایش: کارت‌ها، خروجی، کراپ، ویرایش و انبار دیسکی کتاب بلند",
+        "tests/test-interact.js": "تعامل‌های پیش‌نمایش: کلیک، منو، حذف، کراپ",
+        "tests/test-errors.js": "حالت‌های خطا و پیام‌های فارسی",
+        "tests/test-navigation.js": "ناوبری و تغییر مسیر صفحه‌های افزونه",
+        "tests/test-paths.js": "بررسی وجود و درستی مسیر فایل‌ها و ارجاع‌ها",
+        "tests/test-update.js": "به‌روزرسانی افزونه از شاخهٔ GitHub",
+        "tests/test-popup.js": "popup: روش‌ها، گزینه‌ها، پیام‌ها و پلاک نسخه",
+        "tests/test-popup-confirmation.cjs": "تأیید پیش از شروع کار در popup",
+        "tests/test-background.js": "پس‌زمینه: جمع‌آوری، پیام‌ها، لغو",
+        "tests/test-ai-settings.js": "صفحهٔ تنظیمات AI: ذخیره، حذف و تست کلید",
+        "tests/test-ai-translate.js": "ترجمهٔ AI: انتخاب مدل، کلید جایگزین و مهلت ۶۰ ثانیه",
+        "tests/test-page-translation.js": "ترجمهٔ صفحهٔ وب: نوار، نسخه‌ها و انتخاب",
+        "tests/test-page-translation-content.js": "محتوا و انتخاب پاراگراف در کپی ترجمه‌شده",
+        "tests/test-page-translation-image-pick.js": "کلیک روی تصویر و اتصالش به متن نزدیک",
+        "tests/test-pdf-import.js": "تبدیل PDF به تصویر در تب مستقل",
+        "tests/test-pdf-import-store.js": "انبار IndexedDB تبدیل PDF",
+        "tests/test-item-bank.js": "انبار موقت تصویرها روی دیسک (کتاب بلند)",
+        "tests/test-gbooks-background.js": "مسیر Google Books در پس‌زمینه",
+        "tests/test-gbooks-popup.js": "مسیر Google Books در popup (ورق‌زدن و شناسهٔ صفحه)",
+        "tests/test-extension-help.cjs": "راهنمای افزونه: فصل‌ها، لینک‌ها و کنترل‌های آیکونی",
+        "tests/test-extension-studio-ui.cjs": "هم‌شکلی ظاهری صفحه‌های افزونه با Studio",
+        "tests/test-extension-browser.cjs": "کرومیوم واقعی: پنج صفحهٔ افزونه و Tesseract واقعی",
+        "tests/test-python-help-sync.cjs": "هم‌خوانی نسخهٔ افزونه با راهنمای Studio",
+        "tests/test-studio-checks.cjs": "تست خودِ اجراکنندهٔ تست تجمیعی",
+        "tests/test-module-map.js": "نگهبان نقشهٔ ماژول‌ها: هر فایل واقعی باید در نقشه و راهنما باشد"
+      }
+    },
+    {
+      "id": "studio-tests",
+      "title": "تست‌های Studio",
+      "purpose": "تست‌های pytest و تست‌های مرورگر برای برنامهٔ پایتون. هر ماژول یک فایل تست هم‌نام دارد؛ تست‌های مرورگر با کرومیوم واقعی چیدمان و گردش‌کار را می‌سنجند.",
+      "entry": [
+        "npm run test:studio",
+        "python -m pytest python_app/tests"
+      ],
+      "rules": [
+        "هر باگ رفع‌شده یک تست رگرسیون می‌گیرد.",
+        "تست نباید به مسیر پایتون یا venv یک ماشین خاص وابسته باشد."
+      ],
+      "files": {
+        "python_app/tests/app_browser.test.cjs": "گردش‌کار کامل رابط Studio در کرومیوم واقعی",
+        "python_app/tests/app_ui.test.js": "بررسی‌های DOM رابط Studio (منوها، ریبون، پنجره‌ها، ذخیره)",
+        "python_app/tests/conftest.py": "تنظیمات مشترک pytest (محل دادهٔ موقت)",
+        "python_app/tests/editor_header_browser.test.cjs": "چیدمان سربرگ ویرایشگر در عرض‌های مختلف",
+        "python_app/tests/font_size_controls.test.cjs": "کنترل‌های اندازهٔ فونت در ویرایشگر",
+        "python_app/tests/grid_memory_browser.test.cjs": "مصرف حافظهٔ شبکهٔ صفحه‌ها در کرومیوم",
+        "python_app/tests/groups.test.js": "قواعد گروه‌بندی صفحه‌ها",
+        "python_app/tests/inline_edit_session.test.cjs": "نشست ویرایش مستقیم روی تصویر",
+        "python_app/tests/main_toolbar_browser.test.cjs": "نوار ابزار اصلی: دیده‌شدن و کلیک‌پذیری در عرض‌های مختلف",
+        "python_app/tests/rich_editor.test.js": "ویرایشگر متن غنی: HTML ایمن، تب‌ها و ذخیره",
+        "python_app/tests/support_client.py": "کمکی تست: کلاینت سادهٔ HTTP برای سرور",
+        "python_app/tests/test_activity.py": "تست فید فعالیت، پیشرفت و لغو کار",
+        "python_app/tests/test_app.py": "تست مسیرهای HTTP، اعتبارسنجی ورودی‌ها و خطاها",
+        "python_app/tests/test_branding.py": "تست نام و نسخهٔ برنامه و هم‌خوانی نسخه‌ها",
+        "python_app/tests/test_browser.py": "تست انتخاب مرورگر و باز کردن تب",
+        "python_app/tests/test_context_budget.py": "تست بودجهٔ درخواست ترجمهٔ حافظه‌دار",
+        "python_app/tests/test_context_run.py": "تست ترجمهٔ مرحله‌ای با خلاصهٔ غلتان",
+        "python_app/tests/test_document_enhancement.py": "تست پیش‌پردازش کتاب و مقاله",
+        "python_app/tests/test_free_workflow.py": "تست مسیر کار در دورهٔ آزمایشی",
+        "python_app/tests/test_launcher_startup.py": "تست راه‌اندازی، انتخاب پورت و اجرای دوباره",
+        "python_app/tests/test_license_guard.py": "تست مجوز سخت‌افزاری، آزمایش ۲۴ ساعته و ضد دستکاری",
+        "python_app/tests/test_local_nmt.py": "تست ترجمهٔ آفلاین NLLB",
+        "python_app/tests/test_ocr.py": "تست موتور OCR: زبان‌ها، خواندن و ادغام خطوط",
+        "python_app/tests/test_ocr_filters.py": "تست فیلترهای تصویری پیش از OCR",
+        "python_app/tests/test_ocr_grouping.py": "تست گروه‌بندی خطوط به حباب و بند",
+        "python_app/tests/test_ocr_memory.py": "تست مصرف حافظهٔ پردازش OCR",
+        "python_app/tests/test_rapid_process.py": "تست پروسهٔ پایدار PP-OCR",
+        "python_app/tests/test_real_ocr_memory.py": "تست اختیاری حافظه با مدل واقعی OCR",
+        "python_app/tests/test_rendered_stream.py": "تست استریم تصویر رندرشده به مرورگر",
+        "python_app/tests/test_resources.py": "تست بودجهٔ CPU و RAM",
+        "python_app/tests/test_response_recovery.py": "تست بازیابی از خطا در پاسخ‌ها",
+        "python_app/tests/test_security.py": "تست امنیت: مسیرها، ZIP، هدرها و DNS rebinding",
+        "python_app/tests/test_sessions.py": "تست ردیابی تب‌های مرورگر",
+        "python_app/tests/test_storage_paths.py": "تست مسیر داده و جابه‌جایی پوشه",
+        "python_app/tests/test_table_ocr.py": "تست OCR جدول‌ها",
+        "python_app/tests/test_text_preparation.py": "تست آماده‌سازی متن برای ترجمه",
+        "python_app/tests/test_translation.py": "تست موتورهای ترجمه، کلیدها و خطاها",
+        "python_app/tests/test_windows_launcher.py": "تست بسته‌بندی آفلاین ویندوز و نصب‌کننده",
+        "python_app/tests/typeset_overlay.test.js": "تست جای‌گذاری متن فارسی روی تصویر (Typeset)"
+      }
+    }
+  ]
+}

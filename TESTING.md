@@ -1,6 +1,6 @@
 # راهنمای تستر و مدارک بررسی — Studio ۴.۹۱
 
-نسخهٔ تستر تجمیعی: **1.1.0**؛ افزونهٔ Chrome: **3.28**؛ نسخهٔ فعلی Studio: **4.90 / 4.9.0**.
+نسخهٔ تستر تجمیعی: **1.1.0**؛ افزونهٔ Chrome: **3.37**؛ نسخهٔ فعلی Studio: **5.03**.
 
 این فایل وضعیت **امروزِ** تست‌هاست. تاریخچهٔ کامل نسخه‌های قدیمی در [HISTORY.md](HISTORY.md) و گزارش ممیزی در [AUDIT.md](AUDIT.md) نگه‌داری می‌شود؛ نتایج قدیمی به‌عنوان اندازه‌گیری تازه معرفی نمی‌شوند.
 
@@ -58,7 +58,7 @@ npm run test:studio -- --browser --real-ocr
 
 | فرمان | چه‌چیزی را اجرا می‌کند |
 |---|---|
-| `npm test` | **۲۳ فایل تست افزونهٔ Chrome** (منطق popup/background/viewer، صفحه‌های ترجمه، تبدیل PDF، راهنما و همگام‌سازی راهنما با Studio). جایگزین تست‌های Studio نیست. |
+| `npm test` | **۲۴ فایل تست افزونهٔ Chrome** (منطق popup/background/viewer، صفحه‌های ترجمه، تبدیل PDF، راهنما، همگام‌سازی راهنما با Studio و نگهبان نقشهٔ ماژول‌ها). جایگزین تست‌های Studio نیست. |
 | `npm run test:studio` | ۱۰ مجموعه: تستر + Python + رابط Studio + کتابخانه‌های JS + lint + `npm test` افزونه. |
 | `npm run test:studio -- --browser` | ۱۵ مجموعه؛ پنج مجموعهٔ Chromium واقعی اضافه می‌شود. |
 | `npm run test:extension-browser` | فقط آزمون Chromium اختصاصی افزونه (چهار صفحه، OCR محلی Tesseract، پنل‌های تزریقی). |
@@ -83,7 +83,7 @@ npm run test:studio -- --browser --real-ocr
 
 ## ۴. وضعیت بررسی این نسخه — ۴.۹۱
 
-مبنای برنامه: شاخهٔ کاری `arena/9db9c46f-comicccc`، Studio 4.90 / 4.9.0، افزونهٔ 3.36. محیط: Linux x86-64، Node.js 22، Python 3.11.
+مبنای برنامه: شاخهٔ کاری `arena/9db9c46f-comicccc`، Studio 5.03، افزونهٔ 3.37. محیط: Linux x86-64، Node.js 22، Python 3.11.
 
 | مجموعه | نتیجهٔ مشاهده‌شده |
 |---|---|
