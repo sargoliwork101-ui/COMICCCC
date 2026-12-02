@@ -4675,11 +4675,13 @@ function check(name, condition, detail = null) {
       isTrial: true,
       trialExpiresAt: Math.floor(Date.now() / 1000) + 23 * 3600,
       trialRemainingSeconds: 23 * 3600,
+      trialDurationSeconds: 24 * 3600,
+      trialLabel: '۲۴ ساعته',
       supportPhone: '09361111111',
       modules: {
-        ocr: { active: true, source: 'trial', plan: 'trial24h', remainingSeconds: 23 * 3600 },
-        translation: { active: true, source: 'trial', plan: 'trial24h', remainingSeconds: 23 * 3600 },
-        editing: { active: true, source: 'trial', plan: 'trial24h', remainingSeconds: 23 * 3600 },
+        ocr: { active: true, source: 'trial', plan: 'trial24h', remainingSeconds: 23 * 3600, trialLabel: '۲۴ ساعته' },
+        translation: { active: true, source: 'trial', plan: 'trial24h', remainingSeconds: 23 * 3600, trialLabel: '۲۴ ساعته' },
+        editing: { active: true, source: 'trial', plan: 'trial24h', remainingSeconds: 23 * 3600, trialLabel: '۲۴ ساعته' },
       },
       license: { holder: 'نسخهٔ آزمایشی ۲۴ ساعته', plan: 'trial24h', planLabel: 'آزمایشی ۲۴ ساعته' },
     };

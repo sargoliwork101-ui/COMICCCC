@@ -337,6 +337,71 @@ def test_seller_vault_key_sync_issuance_backup_and_dist_leak_guard(tmp_path):
 
 
 @pytest.mark.unlicensed
+def test_trial_duration_text_comes_from_the_single_constant(tmp_path, monkeypatch):
+    """مدت آزمایش فقط یک عدد دارد؛ همهٔ متن‌های فارسی از همان ساخته می‌شوند (نه دستی)."""
+    assert license_guard.AUTO_TRIAL_DURATION_SEC == 24 * 3600
+    assert license_guard.trial_duration_fa() == "۲۴ ساعته"
+    assert license_guard.trial_label_fa() == "آزمایشی ۲۴ ساعته"
+
+    # همان تابع با عددهای دیگر هم درست حرف می‌زند (بدون هیچ متن دستی)
+    assert license_guard.trial_duration_fa(72 * 3600) == "۳ روزه"
+    assert license_guard.trial_duration_fa(36 * 3600) == "۳۶ ساعته"
+    assert license_guard.trial_duration_fa(50 * 3600) == "۲ روز و ۲ ساعته"
+    assert license_guard.trial_duration_fa(7 * 86400) == "۷ روزه"
+    assert license_guard.trial_duration_fa(90 * 60) == "۱ ساعت و ۳۰ دقیقه‌ای"
+    assert license_guard.trial_duration_fa(45 * 60) == "۴۵ دقیقه‌ای"
+    assert license_guard.trial_duration_fa(2 * 86400 + 3 * 3600) == "۲ روز و ۳ ساعته"
+    assert license_guard._trial_remaining_fa(86_400 + 5 * 3600) == "۱ روز و ۵ ساعت"
+
+    monkeypatch.setenv("COMIC_STUDIO_DATA", str(tmp_path / "data"))
+    seed, pub = ed25519_generate_keypair()
+    monkeypatch.setattr(_public_key, "PUBLIC_VERIFY_KEY_HEX", pub.hex())
+    SECURITY_GATE.reset_memory_state()
+
+    t0 = 1_810_000_000
+    status = SECURITY_GATE.inspect_status(now_ts=t0)
+    assert status["isTrial"] is True
+    assert status["trialLabel"] == "۲۴ ساعته"
+    assert status["trialDurationSeconds"] == license_guard.AUTO_TRIAL_DURATION_SEC
+    assert status["license"]["trialLabel"] == "۲۴ ساعته"
+    for mod_id in ("ocr", "translation", "editing"):
+        assert status["modules"][mod_id]["trialLabel"] == "۲۴ ساعته"
+    assert "۲۴ ساعته" in status["message"]
+
+
+@pytest.mark.unlicensed
+def test_expired_trial_message_follows_the_configured_duration(tmp_path, monkeypatch):
+    """اگر روزی مدت عوض شود، پیام پایان مهلت هم همان مدت را می‌گوید (بدون تغییر در منطق قفل)."""
+    monkeypatch.setattr(license_guard, "AUTO_TRIAL_DURATION_SEC", 7 * 86400)
+    monkeypatch.setenv("COMIC_STUDIO_DATA", str(tmp_path / "data"))
+    seed, pub = ed25519_generate_keypair()
+    monkeypatch.setattr(_public_key, "PUBLIC_VERIFY_KEY_HEX", pub.hex())
+    SECURITY_GATE.reset_memory_state()
+
+    t0 = 1_810_000_000
+    fresh = SECURITY_GATE.inspect_status(now_ts=t0)
+    assert fresh["isTrial"] is True
+    assert fresh["trialLabel"] == "۷ روزه"
+    expired = SECURITY_GATE.inspect_status(now_ts=t0 + 8 * 86400)
+    assert expired["licensed"] is False
+    assert expired["reason"] == "trial_expired"
+    assert expired["trialLabel"] == "۷ روزه"
+    assert "۷ روزه" in expired["message"]
+    assert expired["modules"]["ocr"]["planLabel"] == "پایان مهلت آزمایشی ۷ روزه"
+    assert expired["modules"]["ocr"]["active"] is False
+
+
+@pytest.mark.unlicensed
+def test_trial_duration_is_never_hardcoded_in_code_or_ui():
+    """نگهبان: عدد/متن مدت آزمایش نباید در کد یا رابط دستی نوشته شود (منبع یکتاست)."""
+    root = Path(license_guard.__file__).resolve().parent
+    for relative in ("license_guard.py", "static/app.js"):
+        text = (root / relative).read_text(encoding="utf-8")
+        assert "۲۴ ساعته" not in text, f"متن «۲۴ ساعته» در {relative} دستی نوشته شده است"
+        assert "trial24h" in text or relative.endswith(".py")  # شناسهٔ طرح، نه متن نمایشی
+
+
+@pytest.mark.unlicensed
 def test_auto_24h_trial_banner_anti_reset_clock_rollback_and_expiry(tmp_path, monkeypatch):
     """v4.16: Fresh install grants a 24h trial with 09361111111 notice, resists file deletion, and locks after 24h."""
     monkeypatch.setenv("COMIC_STUDIO_DATA", str(tmp_path / "data"))

@@ -287,7 +287,68 @@ def get_support_phone() -> str:
     return get_vendor_contact_info()["supportPhone"]
 
 
-AUTO_TRIAL_DURATION_SEC = 24 * 3600  # 24-hour automatic trial on first install
+AUTO_TRIAL_DURATION_SEC = 24 * 3600  # تنها منبع مدت آزمایش؛ هر متن از همین عدد ساخته می‌شود
+
+
+def _fa_digits(value: int | str) -> str:
+    """ارقام لاتین را به فارسی برمی‌گرداند (برای متن‌های کاربرپسند)."""
+    table = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
+    return str(value).translate(table)
+
+
+def trial_duration_fa(seconds: int | None = None) -> str:
+    """برچسب فارسی مدت آزمایش، ساخته‌شده از تنها عدد موجود (هیچ متنی دستی نوشته نمی‌شود).
+
+    خروجی بر پایهٔ ساعت، روز و دقیقهٔ همان عدد ساخته می‌شود؛ هیچ واژهٔ زمانی دستی نوشته نمی‌شود.
+    """
+    total = int(AUTO_TRIAL_DURATION_SEC if seconds is None else seconds)
+    total = max(0, total)
+    days, rem = divmod(total, 86_400)
+    hours, minutes = divmod(rem, 3600)
+    minutes //= 60
+    # کمتر از دو روز را با ساعت می‌گوییم تا برچسب فعلی (ساعت‌شمار) عوض نشود.
+    if total < 2 * 86_400 and total % 3600 == 0 and total > 0:
+        return f"{_fa_digits(total // 3600)} ساعته"
+    if days and rem == 0:
+        return f"{_fa_digits(days)} روزه"
+    if days:
+        parts = [f"{_fa_digits(days)} روز"]
+        if hours:
+            parts.append(f"{_fa_digits(hours)} ساعت")
+        return " و ".join(parts) + "ه"
+    if hours and minutes:
+        return f"{_fa_digits(hours)} ساعت و {_fa_digits(minutes)} دقیقه‌ای"
+    if hours:
+        return f"{_fa_digits(hours)} ساعته"
+    return f"{_fa_digits(minutes)} دقیقه‌ای"
+
+
+def trial_label_fa() -> str:
+    """برچسب کامل نسخهٔ آزمایشی؛ همیشه از تنها عدد مدت ساخته می‌شود."""
+    return f"آزمایشی {trial_duration_fa()}"
+
+
+def _trial_remaining_fa(rem_sec: int) -> str:
+    """متن فارسی زمان باقی‌مانده (روز/ساعت/دقیقه) بدون هیچ عدد دستی."""
+    total = max(0, int(rem_sec))
+    days, rem = divmod(total, 86_400)
+    hours, minutes = divmod(rem, 3600)
+    minutes //= 60
+    if days:
+        parts = [f"{_fa_digits(days)} روز"]
+        if hours:
+            parts.append(f"{_fa_digits(hours)} ساعت")
+        return " و ".join(parts)
+    if hours:
+        return f"{_fa_digits(hours)} ساعت و {_fa_digits(minutes)} دقیقه"
+    if minutes:
+        return f"{_fa_digits(minutes)} دقیقه"
+    return "کمتر از یک دقیقه"
+
+
+def _trial_days_total() -> int:
+    """تعداد روزهای آزمایش برای نمایش، محاسبه‌شده از همان عدد ثابت."""
+    return max(1, int(round(AUTO_TRIAL_DURATION_SEC / 86_400)))
 LICENSE_MODULES: tuple[str, ...] = ("ocr", "translation", "editing")
 MODULE_LABELS_FA: dict[str, str] = {
     "ocr": "استخراج متن (OCR آفلاین)",
@@ -492,7 +553,7 @@ def plan_label_fa(plan: str, *, days_total: int | None = None) -> str:
     if plan == "lifetime":
         return "دائمی (مادام‌العمر)"
     if plan == "trial24h":
-        return "آزمایشی ۲۴ ساعته"
+        return trial_label_fa()
     if plan == "trial":
         return f"آزمایشی ({days_total} روزه)" if days_total else "آزمایشی (مدت‌دار)"
     if plan == "modular":
@@ -1408,22 +1469,23 @@ class _RuntimeSecurityGate:
                     "isTrial": False,
                     "trialExpired": True,
                     "trialRemainingSeconds": 0,
+                    "trialDurationSeconds": AUTO_TRIAL_DURATION_SEC,
+                    "trialLabel": trial_duration_fa(),
                     "supportPhone": phone,
                     "vendorContact": vendor_info,
                     "reason": "trial_expired",
                     "message": (
-                        f"مهلت استفادهٔ آزمایشی ۲۴ ساعته به پایان رسیده است. "
+                        f"مهلت استفادهٔ {trial_label_fa()} به پایان رسیده است. "
                         f"برای ادامهٔ استفاده و دریافت کلید لایسنس با شمارهٔ {phone} تماس بگیرید."
                     ),
                     "hardwareId": hwid,
                     "passwordEnabled": pwd_enabled,
-                    "modules": _inactive_modules_payload("پایان مهلت آزمایشی ۲۴ ساعته"),
+                    "modules": _inactive_modules_payload(f"پایان مهلت {trial_label_fa()}"),
                     "license": None,
                 }
 
-            hours_left = rem_sec // 3600
-            mins_left = (rem_sec % 3600) // 60
-            trial_label = f"آزمایشی ۲۴ ساعته ({hours_left} ساعت و {mins_left} دقیقه باقی‌مانده)"
+            remaining_fa = _trial_remaining_fa(rem_sec)
+            trial_label = f"{trial_label_fa()} ({remaining_fa} باقی‌مانده)"
             trial_mods = {
                 m: {
                     "module": m,
@@ -1434,9 +1496,10 @@ class _RuntimeSecurityGate:
                     "planLabel": trial_label,
                     "issuedAt": trial_start,
                     "expiresAt": trial_exp,
-                    "daysTotal": 1,
-                    "daysRemaining": 1,
+                    "daysTotal": _trial_days_total(),
+                    "daysRemaining": max(1, int(math.ceil(rem_sec / 86_400))),
                     "remainingSeconds": rem_sec,
+                    "trialLabel": trial_duration_fa(),
                 }
                 for m in LICENSE_MODULES
             }
@@ -1447,11 +1510,13 @@ class _RuntimeSecurityGate:
                 "isTrial": True,
                 "trialExpiresAt": trial_exp,
                 "trialRemainingSeconds": rem_sec,
+                "trialDurationSeconds": AUTO_TRIAL_DURATION_SEC,
+                "trialLabel": trial_duration_fa(),
                 "supportPhone": phone,
                 "vendorContact": vendor_info,
                 "reason": "ok" if unlocked else "login_required",
                 "message": (
-                    f"نسخهٔ آزمایشی ۲۴ ساعته فعال است — برای ادامهٔ استفاده و دریافت لایسنس با شمارهٔ {phone} تماس بگیرید."
+                    f"{trial_label_fa()} فعال است — برای ادامهٔ استفاده و دریافت لایسنس با شمارهٔ {phone} تماس بگیرید."
                     if unlocked
                     else "برای ورود به محیط کاری، رمز ورود شخصی خود را وارد کنید."
                 ),
@@ -1459,13 +1524,14 @@ class _RuntimeSecurityGate:
                 "passwordEnabled": pwd_enabled,
                 "modules": trial_mods,
                 "license": {
-                    "holder": "نسخهٔ آزمایشی ۲۴ ساعته",
+                    "holder": trial_label_fa(),
                     "plan": "trial24h",
                     "planLabel": trial_label,
                     "issuedAt": trial_start,
                     "expiresAt": trial_exp,
-                    "daysTotal": 1,
-                    "daysRemaining": 1,
+                    "daysTotal": _trial_days_total(),
+                    "daysRemaining": max(1, int(math.ceil(rem_sec / 86_400))),
+                    "trialLabel": trial_duration_fa(),
                     "remainingSeconds": rem_sec,
                 },
             }

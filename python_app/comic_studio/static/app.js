@@ -11200,6 +11200,24 @@ function liveRemainingSecondsFor(entry) {
   return null;
 }
 
+// مدت آزمایش از سمت سرور می‌آید (status.trialLabel)؛ رابط هیچ عددی را دستی نمی‌نویسد.
+function trialLabelOf(source) {
+  const label = source && (source.trialLabel || (source.license && source.license.trialLabel));
+  if (label) return String(label);
+  // اگر پاسخ قدیمی/ناقص باشد، برچسب از خودِ مدت ساخته می‌شود (هیچ عددی دستی نوشته نمی‌شود).
+  const seconds = Number(source && (source.trialDurationSeconds
+    || (source.license && source.license.trialDurationSeconds)) || 0);
+  if (!seconds) return '';
+  const hours = seconds / 3600;
+  if (Number.isInteger(hours)) return `${hours.toLocaleString('fa-IR')} ساعته`;
+  const days = seconds / 86400;
+  return Number.isInteger(days) ? `${days.toLocaleString('fa-IR')} روزه` : '';
+}
+function trialPhrase(source) {
+  const label = trialLabelOf(source);
+  return label ? `نسخهٔ ${label}` : 'نسخهٔ آزمایشی';
+}
+
 function computeTopbarLicenseSummary(status) {
   if (!status || !status.licensed || !status.unlocked) {
     return { visible: false, text: '', warn: false, detail: '—' };
@@ -11214,7 +11232,7 @@ function computeTopbarLicenseSummary(status) {
       visible: true,
       text: `آزمایشی: ${dur} مانده`,
       warn: true,
-      detail: `${dur} باقی‌مانده (نسخهٔ آزمایشی ۲۴ ساعته)`,
+      detail: `${dur} باقی‌مانده (${trialPhrase(status)})`,
       expiredNow: expSec > 0 && rem <= 0,
     };
   }
@@ -11387,9 +11405,9 @@ function syncTrialBannerAndModulesUi(status) {
         ? Math.max(0, Math.ceil(expSec - Date.now() / 1000))
         : Number(status.trialRemainingSeconds || 0);
       const remText = formatTrialRemainingText(rem);
-      if ($('trialNoticeBadge')) $('trialNoticeBadge').textContent = `نسخهٔ آزمایشی ۲۴ ساعته (${remText} باقی‌مانده)`;
+      if ($('trialNoticeBadge')) $('trialNoticeBadge').textContent = `${trialPhrase(status)} (${remText} باقی‌مانده)`;
       if ($('trialNoticeText')) {
-        $('trialNoticeText').textContent = `شما در حال استفاده از نسخهٔ آزمایشی ۲۴ ساعته هستید (${remText} باقی‌مانده) — برای ادامهٔ استفاده از برنامه باید لایسنس تهیه کنید و با شمارهٔ ${phone} تماس بگیرید.`;
+        $('trialNoticeText').textContent = `شما در حال استفاده از ${trialPhrase(status)} هستید (${remText} باقی‌مانده) — برای ادامهٔ استفاده از برنامه باید لایسنس تهیه کنید و با شمارهٔ ${phone} تماس بگیرید.`;
       }
     }
     if ($('licenseDialog')?.open) {
@@ -11423,7 +11441,7 @@ function syncTrialBannerAndModulesUi(status) {
 
 function formatLicensePlanDetail(lic) {
   if (!lic) return '—';
-  if (lic.plan === 'trial24h') return lic.planLabel || 'نسخهٔ آزمایشی ۲۴ ساعته';
+  if (lic.plan === 'trial24h') return lic.planLabel || trialPhrase(lic);
   if (lic.plan === 'lifetime' || lic.expiresAt == null) return lic.planLabel || 'دائمی (مادام‌العمر)';
   const liveSec = liveRemainingSecondsFor(lic);
   const rem = liveSec !== null
@@ -11443,7 +11461,7 @@ function formatModuleBadgeText(modInfo) {
   }
   if (modInfo.source === 'trial' || modInfo.plan === 'trial24h') {
     const rem = liveRemainingSecondsFor(modInfo) ?? 0;
-    return `آزمایشی ۲۴ ساعته (${formatDurationDetailedFa(rem)} مانده)`;
+    return `${trialLabelOf(modInfo) ? `آزمایشی ${trialLabelOf(modInfo)}` : 'آزمایشی'} (${formatDurationDetailedFa(rem)} مانده)`;
   }
   if (modInfo.plan === 'lifetime' || modInfo.expiresAt == null) {
     return 'فعال ✓ (دائمی)';
@@ -11510,7 +11528,7 @@ function applyAuthGateUi(status, { forceActivatePane = false } = {}) {
     badge.textContent = showLogin
       ? 'قفل‌شده با رمز شخصی'
       : (status.reason === 'trial_expired'
-        ? 'پایان مهلت آزمایشی ۲۴ ساعته'
+        ? (trialLabelOf(status) ? `پایان مهلت آزمایشی ${trialLabelOf(status)}` : 'پایان مهلت آزمایشی')
         : status.reason === 'license_expired'
           ? 'پایان اعتبار لایسنس'
           : status.reason === 'clock_tampered'
@@ -11642,7 +11660,7 @@ function populateLicenseDialog(status) {
   if (!status) return;
   if ($('licInfoStatus')) {
     $('licInfoStatus').textContent = status.isTrial
-      ? 'نسخهٔ آزمایشی ۲۴ ساعته'
+      ? trialPhrase(status)
       : (status.licensed ? 'فعال ✓' : 'غیرفعال');
   }
   if ($('licInfoHolder')) $('licInfoHolder').textContent = status.license?.holder || '—';
