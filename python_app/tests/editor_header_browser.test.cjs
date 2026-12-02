@@ -11,6 +11,9 @@ const puppeteer = require('puppeteer-core');
   const css = fs.readFileSync(path.join(root, 'style.css'), 'utf8');
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   const updater = app.match(/function syncEditorApprovalHeader\([^]*?\n}/)[0];
+  // syncEditorApprovalHeader از نسخهٔ ۵.۰۱ عنوان صفحه را از editorPageLabel می‌گیرد؛ پس آن
+  // تابع هم باید در صفحهٔ آزمایش وجود داشته باشد، وگرنه فراخوانی با ReferenceError می‌شکند.
+  const pageLabel = app.match(/function editorPageLabel\([^]*?\n}/)[0];
   const module = await import('@sparticuz/chromium');
   const chromium = module.default;
   const location = path.resolve(path.dirname(require.resolve('@sparticuz/chromium')), '..');
@@ -23,9 +26,12 @@ const puppeteer = require('puppeteer-core');
     await page.setContent('<html dir="rtl"><head><style>' + css + '</style></head><body>' + header + '</dialog></body></html>');
     await page.evaluate(code => {
       window.$ = id => document.getElementById(id);
-      window.eval(code);
+      // state فقط برای محاسبهٔ عنوان صفحه لازم است؛ پروژهٔ خالی = عنوان «صفحهٔ نامشخص».
+      window.state = { project: { images: [] } };
+      window.eval(code.label);
+      window.eval(code.header);
       document.getElementById('editorDialog').showModal();
-    }, updater);
+    }, { header: updater, label: pageLabel });
     for (const width of [1568, 1024, 800, 420, 320]) {
       await page.setViewport({width, height: 900});
       for (const theme of ['', 'light']) {
@@ -47,8 +53,11 @@ const puppeteer = require('puppeteer-core');
               titleWidth: tr.width
             };
           }, {name, theme});
-          assert.equal(result.tooltip, result.text);
-          assert.ok(result.text.includes(name));
+          // عنوانِ دیده‌شده جای صفحه را می‌گوید و نام فایل در تولتیپ می‌ماند (طراحی امروز).
+          assert.ok(result.text.startsWith('ویرایش — '), JSON.stringify({ width, theme, result }));
+          const pageLabel = result.tooltip.split(' · ')[0];
+          assert.ok(pageLabel && result.text.includes(pageLabel), `header must name the page position: ${JSON.stringify({ width, theme, result })}`);
+          assert.ok(result.tooltip.includes(name), `tooltip must keep the original file name: ${JSON.stringify({ width, theme, result })}`);
           assert.ok(!result.overflow && !result.overlap && result.buttonsContained, JSON.stringify({width, theme, result}));
           assert.ok(result.titleWidth > 0, JSON.stringify({width, theme, result}));
         }

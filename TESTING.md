@@ -1,6 +1,6 @@
 # راهنمای تستر و مدارک بررسی — Studio ۴.۹۱
 
-نسخهٔ تستر تجمیعی: **1.1.0**؛ افزونهٔ Chrome: **3.37**؛ نسخهٔ فعلی Studio: **5.03**.
+نسخهٔ تستر تجمیعی: **1.1.0**؛ افزونهٔ Chrome: **3.38**؛ نسخهٔ فعلی Studio: **5.04**.
 
 این فایل وضعیت **امروزِ** تست‌هاست. تاریخچهٔ کامل نسخه‌های قدیمی در [HISTORY.md](HISTORY.md) و گزارش ممیزی در [AUDIT.md](AUDIT.md) نگه‌داری می‌شود؛ نتایج قدیمی به‌عنوان اندازه‌گیری تازه معرفی نمی‌شوند.
 
@@ -64,7 +64,9 @@ npm run test:studio -- --browser --real-ocr
 | `npm run test:extension-browser` | فقط آزمون Chromium اختصاصی افزونه (چهار صفحه، OCR محلی Tesseract، پنل‌های تزریقی). |
 | `npm run test:tester` | خودِ ابزار تستر را می‌سنجد (برنامه‌ریزی، مسیر دارای فاصله، timeout، کد خروج). |
 
-نکتهٔ نگه‌داری: هر فایل `tests/test-*.js` **باید** در `npm test` ثبت شده باشد. تست `test_every_extension_test_file_runs_in_the_extension_suite` در `python_app/tests/test_app.py` این را بررسی می‌کند و با یتیم‌شدن یک فایل شکست می‌خورد (این ایراد در نسخهٔ ۴.۹۱ پیدا و رفع شد).
+نکتهٔ نگه‌داری: هر فایل `tests/test-*.js` **باید** در `npm test` ثبت شده باشد.
+
+**قابلیت اجرا روی هر ماشین (نسخهٔ ۳.۳۸):** مسیر پایتون در تستر و در تست‌های مرورگری دیگر به `python_app/.venv` قفل نیست؛ ترتیب انتخاب این است: متغیر محیطی `COMIC_STUDIO_PYTHON`، بعد venv خود مخزن و در نهایت `python3` سیستم. تستر همچنین `PYTHONPATH=python_app` را ست می‌کند تا `import comic_studio` حتی بدون نصب بستهٔ ویرایشی هم کار کند. پیام `spawnSync … ENOENT` که قبلاً مجموعهٔ «python» را روی ماشین بدون venv می‌شکست دیگر رخ نمی‌دهد. تست `test_every_extension_test_file_runs_in_the_extension_suite` در `python_app/tests/test_app.py` این را بررسی می‌کند و با یتیم‌شدن یک فایل شکست می‌خورد (این ایراد در نسخهٔ ۴.۹۱ پیدا و رفع شد).
 
 ## ۳. گزارش و محل شواهد
 
@@ -83,7 +85,7 @@ npm run test:studio -- --browser --real-ocr
 
 ## ۴. وضعیت بررسی این نسخه — ۴.۹۱
 
-مبنای برنامه: شاخهٔ کاری `arena/9db9c46f-comicccc`، Studio 5.03، افزونهٔ 3.37. محیط: Linux x86-64، Node.js 22، Python 3.11.
+مبنای برنامه: شاخهٔ کاری `arena/9db9c46f-comicccc`، Studio 5.04، افزونهٔ 3.38. محیط: Linux x86-64، Node.js 22، Python 3.11.
 
 | مجموعه | نتیجهٔ مشاهده‌شده |
 |---|---|

@@ -413,9 +413,24 @@ def test_v433_the_offline_builder_only_collects_installed_packages(tmp_path):
         staged_models_dir=staged,
     )
     import importlib.util
+    import sys
+
+    # مسیرهای OCR در همین اجرا ممکن است شبیه‌ساز «bidi» را در sys.modules بگذارند. آن ورودی
+    # __spec__ ندارد و find_spec را با ValueError می‌شکند؛ پس اول پاکش می‌کنیم تا سنجش
+    # «چه بسته‌ای نصب است» همان چیزی را ببیند که روی ماشین فروشنده دیده می‌شود.
+    for name in ("bidi", "bidi.algorithm"):
+        module = sys.modules.get(name)
+        if module is not None and getattr(module, "__spec__", "missing") is None:
+            sys.modules.pop(name, None)
+
+    def _installed(pkg):
+        try:
+            return importlib.util.find_spec(pkg) is not None
+        except (ImportError, ValueError):
+            return True
 
     for pkg in ("rapidocr", "onnxruntime", "ctranslate2", "sentencepiece", "pymupdf", "bidi"):
-        if importlib.util.find_spec(pkg) is None:
+        if not _installed(pkg):
             assert pkg not in cmd, f"{pkg} is not installed and must not be collected"
 
 

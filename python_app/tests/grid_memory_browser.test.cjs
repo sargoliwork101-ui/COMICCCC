@@ -9,7 +9,10 @@ const path = require('node:path');
 const { spawn, execFileSync } = require('node:child_process');
 const puppeteer = require('puppeteer-core');
 const pythonApp = path.resolve(__dirname, '..');
-const python = process.env.COMIC_STUDIO_PYTHON || path.join(pythonApp, '.venv', 'bin', 'python');
+// مسیر پایتون نباید به venv یک ماشین خاص قفل شود: اول متغیر محیطی، بعد venv خود مخزن،
+// و در نهایت python3 سیستم (مثل بقیهٔ تست‌های مرورگر).
+const python = process.env.COMIC_STUDIO_PYTHON
+  || (fs.existsSync(path.join(pythonApp, '.venv', 'bin', 'python')) ? path.join(pythonApp, '.venv', 'bin', 'python') : 'python3');
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 (async () => {

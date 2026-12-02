@@ -13,6 +13,27 @@ const python = process.env.COMIC_STUDIO_PYTHON
   || (fs.existsSync(path.join(pythonApp, '.venv', 'bin', 'python')) ? path.join(pythonApp, '.venv', 'bin', 'python') : 'python3');
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// دکمهٔ «پایان ویرایش کادر» (#inlineEditorApply) از رابط حذف شده است: متن هنگام تایپ
+// خودکار ذخیره می‌شود و بستن کادر همان کاری را می‌کند که آن دکمه می‌کرد
+// (applyInlineEditor -> closeInlineEditor). این کمکی همان مسیر را صدا می‌زند.
+const finishInlineEdit = (page) => page.evaluate(() => { closeInlineEditor(); return true; });
+
+// از نسخهٔ ۵.۰۱ نوار ابزار ویرایشگر ریبون زبانه‌دار است: ابزارهای «چیدمان»، «درج» و «نمایش»
+// فقط وقتی زبانهٔ خودشان باز باشد دیده می‌شوند. این کمکی زبانهٔ همان ابزار را مثل کاربر باز
+// می‌کند، کلیک می‌کند و به زبانهٔ پیش‌فرض («خانه») برمی‌گردد تا بقیهٔ تست مثل همیشه ادامه دهد.
+const clickInRibbon = async (page, selector, options) => {
+  const band = await page.evaluate((sel) => {
+    const el = document.querySelector(sel);
+    const wrap = el && el.closest('[data-rbn-band]');
+    return wrap ? wrap.dataset.rbnBand : null;
+  }, selector);
+  const needsTab = band && band !== 'home';
+  if (needsTab) await page.evaluate((name) => document.querySelector(`#inlineEditor [data-rbn-tab="${name}"]`).click(), band);
+  const result = await page.click(selector, options);
+  if (needsTab) await page.evaluate(() => document.querySelector('#inlineEditor [data-rbn-tab="home"]').click());
+  return result;
+};
+
 async function freePort() {
   const server = net.createServer();
   await new Promise((resolve, reject) => server.listen(0, '127.0.0.1', resolve).once('error', reject));
@@ -648,7 +669,7 @@ main()
     assert.notEqual(await page.$eval('#editorCanvas', canvas => canvas.toDataURL()), await page.evaluate(() => window.__beforeInlineCanvas), 'the image canvas must update to show the live draft');
     assert.equal(await editorRenderDifference(page), 0, 'while editing, the canvas must exactly match the final renderer for the live draft');
     assert.equal(await page.$eval('#inlineEditorField', field => getComputedStyle(field).color === 'rgba(0, 0, 0, 0)' && getComputedStyle(field).caretColor !== 'rgba(0, 0, 0, 0)'), true, 'the caret remains visible while the exact rendered text is shown underneath');
-    await page.click('#inlineEditorApply');
+    await finishInlineEdit(page);
     assert.deepEqual(await page.$eval('#inlineEditor', (panel) => ({ hidden: panel.classList.contains('hidden'), idle: panel.classList.contains('is-idle') })), { hidden: false, idle: true });
     assert.ok(Math.abs((await page.$eval('.editor-preview', el => el.getBoundingClientRect().top)) - previewTopIdle) <= 2, 'finishing box edit must keep the canvas vertically stable');
     assert.equal(await page.$$eval('#editorBoxes [contenteditable="true"], #editorBoxes [contenteditable="plaintext-only"]', els => els.length), 0, 'Apply removes the editable surface from the image box');
@@ -664,19 +685,19 @@ main()
     assert.equal(await page.evaluate(async () => (await (await fetch(`/api/projects/${state.project.id}`)).json()).images[0].blocks[0].verticalAlign), 'top', 'vertical placement must persist with the project');
     await page.click('#editorBoxes .editor-box[data-id="1"] .editor-box-text'); await page.waitForSelector('#inlineEditor:not(.hidden)');
     assert.equal(await page.evaluate(() => JSON.stringify({size:document.getElementById('inlineEditorSize').value,color:document.getElementById('inlineEditorColor').value,align:document.getElementById('inlineEditorAlign').value,vertical:document.getElementById('inlineVerticalAlign').value})), JSON.stringify({size:'24',color:'#ff0000',align:'justify',vertical:'top'}), 'reopening the same box restores the latest saved formatting settings');
-    await page.click('#inlineEditorApply');
+    await finishInlineEdit(page);
     await page.click('#editorBoxes .editor-box[data-id="2"] .editor-box-text');
     await page.waitForSelector('#inlineEditor:not(.hidden)');
     assert.equal(await page.evaluate(() => String(inlineDraft.block.id)), '2', 'clicking a different on-image text opens that exact text in the docked editor');
-    await page.click('#inlineEditorApply');
+    await finishInlineEdit(page);
     await page.click('#blockList .block-card[data-id="1"] .block-source-edit');
     await page.waitForSelector('#inlineEditor:not(.hidden)');
     assert.equal(await page.evaluate(() => { const block=state.project.images[0].blocks[0];return document.getElementById('inlineEditorField').textContent === block.text && document.getElementById('inlineEditorTitle').textContent.includes('متن اصلی'); }), true, 'clicking English source text opens the same docked editor in OCR mode');
-    await page.click('#inlineEditorApply');
+    await finishInlineEdit(page);
     await page.evaluate(() => setBlockTextMode(state.project.images[0].blocks[0], 'translation'));
     const topCanvas = await page.$eval('#editorCanvas', el => el.toDataURL());
     await page.evaluate(() => openInlineEditor(state.project.images[0].blocks[0]));
-    await page.select('#inlineVerticalAlign', 'bottom'); await page.click('#inlineEditorApply');
+    await page.select('#inlineVerticalAlign', 'bottom'); await finishInlineEdit(page);
     assert.equal(await page.evaluate(() => state.project.images[0].blocks[0].verticalAlign), 'bottom');
     assert.notEqual(await page.$eval('#editorCanvas', el => el.toDataURL()), topCanvas, 'top and bottom must change output pixels');
     assert.equal(await editorRenderDifference(page), 0, 'preview and final image use the same vertical positioning');
@@ -693,14 +714,14 @@ main()
     assert.equal(await page.evaluate(() => state.project.images[0].blocks[0].tr), 'discard this draft', 'leaving the box preserves the live edit');
     await page.evaluate(() => openInlineEditor(state.project.images[0].blocks[1]));
     assert.equal(await page.evaluate(() => String(inlineDraft.block.id)), '2', 'switching boxes activates the newly selected image text without a discard prompt');
-    await page.click('#inlineEditorApply');
+    await finishInlineEdit(page);
     assert.equal(await page.evaluate(() => state.project.images[0].blocks[0].tr), 'discard this draft', 'closing the tools does not roll back an auto-saved edit');
     await page.select('#blockList .block-card[data-id="1"] [data-text-mode]', 'ocr');
     await page.click('#editorBoxes .editor-box[data-id="1"] .editor-box-text', { offset: { x: 75, y: 30 } });
     assert.equal(await page.$eval('#inlineVerticalAlign', el => el.value), 'bottom', 'OCR uses the same placement control');
     await page.select('#inlineVerticalAlign', 'top');
     await page.focus('#inlineEditorField'); await page.evaluate(() => document.execCommand('selectAll')); await page.keyboard.type('corrected source');
-    await page.click('#inlineEditorApply');
+    await finishInlineEdit(page);
     assert.equal(await page.evaluate(() => {
       const block = state.project.images[0].blocks[0];
       return block.text === 'corrected source' && block.tr === 'discard this draft' && block.align === 'justify' && block.verticalAlign === 'top';
@@ -733,7 +754,7 @@ main()
     assert.equal(await page.$('#inlineEditor .classic-toolbar button[aria-label="نمایش ابزارهای پیشرفته"]'), null, 'more-tools toggle is removed so all tools stay visible');
     await page.click('#inlineEditor .classic-toolbar button[aria-label="چپ‌به‌راست"]');
     await page.$eval('#inlineEditor .classic-color', (field) => { field.value = '#ff0000'; field.dispatchEvent(new Event('input', { bubbles: true })); });
-    await page.click('#inlineEditorApply');
+    await finishInlineEdit(page);
     const lineResult = await page.evaluate(async () => {
       const block = state.project.images[0].blocks[0]; const root = document.createElement('div'); root.innerHTML = block.richHtml;
       const lines = Typeset.richHtmlWords(block.richHtml).filter((word) => word.t);
@@ -815,7 +836,7 @@ main()
     assert.ok(singleWordCheck[1].color && singleWordCheck[1].underline && singleWordCheck[1].bold === false, 'only the selected word gets color, underline, and toggled bold');
     assert.deepEqual({ size: singleWordCheck[2].size, color: singleWordCheck[2].color, underline: singleWordCheck[2].underline }, { size: null, color: null, underline: false }, 'third word on the same line stays untouched');
     assert.equal(await editorRenderDifference(page), 0, 'single-word formatting matches live canvas output');
-    await page.click('#inlineEditorApply');
+    await finishInlineEdit(page);
     // Double-clicking a word on a closed speech bubble also selects that exact word immediately.
     const resizedInk = await page.evaluate(() => {
       const b = state.project.images[0].blocks[0];
@@ -841,28 +862,43 @@ main()
     await page.click('#inlineLineReset');
     const afterWordReset = await page.evaluate(() => Typeset.richHtmlWords(state.project.images[0].blocks[0].richHtml).filter(w => w.t));
     assert.equal(afterWordReset[1].size || null, null, 'clearing style on a selected word resets only that word');
-    await page.click('#inlineEditorApply');
+    await finishInlineEdit(page);
     await page.evaluate(() => { state.project.images[0].blocks[0] = JSON.parse(JSON.stringify(window.__savedBeforeWordTest)); fitEditor(); buildBlockList(); drawEditor(); });
     console.log('PASS: real mouse drag & double-click over canvas ink select and style only the exact word');
 
     // v3.59 regressions: zoom docked inside #inlineEditor, all tools shown directly, and clicking size-8 boxes never jumps to 20.
+    // از نسخهٔ ۵.۰۱ نوار ابزار ویرایشگر به ریبون زبانه‌دار تبدیل شده و گروه «نمایش» (زوم و
+    // تمام‌صفحه) داخل زبانهٔ «نمایش» است؛ پس فقط وقتی همان زبانه باز باشد باید دیده شود و
+    // کامل داخل کادر ویرایشگر بماند (نه شناور و بیرون از آن).
     const toolbarLayoutCheck = await page.evaluate(() => {
       const dock = document.getElementById('inlineEditor');
       const zoom = dock.querySelector('.editor-zoom-controls');
+      const viewTab = dock.querySelector('[data-rbn-tab="view"]');
+      const homeTab = dock.querySelector('[data-rbn-tab="home"]');
+      // ۱) زبانهٔ پیش‌فرض (خانه): همهٔ ابزارهای قالب‌بندی مستقیم دیده می‌شوند و دکمهٔ
+      // «نمایش ابزارهای پیشرفته» حذف شده است؛ گروه زوم در این زبانه مخفی است.
+      const tools = [...dock.querySelectorAll('.classic-toolbar button, .classic-toolbar select, .classic-toolbar input')];
+      const allToolsVisible = tools.length >= 22 && tools.every((el) => el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0);
+      const zoomHiddenOnOtherTabs = zoom.getBoundingClientRect().width === 0;
+      const noMoreToggle = !dock.querySelector('button[aria-label="نمایش ابزارهای پیشرفته"]');
+      // ۲) زبانهٔ «نمایش»: گروه زوم باید کامل و بدون سرریز داخل کادر ویرایشگر باشد.
+      viewTab.click();
       const dockRect = dock.getBoundingClientRect();
       const zoomRect = zoom?.getBoundingClientRect();
-      const tools = [...dock.querySelectorAll('.classic-toolbar button, .classic-toolbar select, .classic-toolbar input')];
-      return {
+      const result = {
         zoomInDock: !!zoom && dock.contains(document.getElementById('editorZoomIn')) && dock.contains(document.getElementById('editorImageFullscreen')),
+        zoomHiddenOnOtherTabs,
         zoomEnabledIdle: !document.getElementById('editorZoomIn').disabled && getComputedStyle(zoom).opacity === '1',
-        zoomInsideBounds: !!zoomRect && zoomRect.top >= dockRect.top - 1 && zoomRect.bottom <= dockRect.bottom + 1 && zoomRect.left >= dockRect.left - 1 && zoomRect.right <= dockRect.right + 1,
-        noMoreToggle: !dock.querySelector('button[aria-label="نمایش ابزارهای پیشرفته"]'),
-        allToolsVisible: tools.length >= 22 && tools.every((el) => el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0),
+        zoomInsideBounds: !!zoomRect && zoomRect.width > 0 && zoomRect.top >= dockRect.top - 1 && zoomRect.bottom <= dockRect.bottom + 1 && zoomRect.left >= dockRect.left - 1 && zoomRect.right <= dockRect.right + 1,
+        noMoreToggle,
+        allToolsVisible,
       };
+      homeTab.click();
+      return result;
     });
     assert.deepEqual(toolbarLayoutCheck, {
-      zoomInDock: true, zoomEnabledIdle: true, zoomInsideBounds: true, noMoreToggle: true, allToolsVisible: true,
-    }, `zoom and all tools must sit cleanly inside #inlineEditor: ${JSON.stringify(toolbarLayoutCheck)}`);
+      zoomInDock: true, zoomHiddenOnOtherTabs: true, zoomEnabledIdle: true, zoomInsideBounds: true, noMoreToggle: true, allToolsVisible: true,
+    }, `zoom and all tools must sit cleanly inside #inlineEditor on its ribbon tab: ${JSON.stringify(toolbarLayoutCheck)}`);
 
     await page.evaluate(() => {
       window.__savedBeforeSize8Test = JSON.parse(JSON.stringify(state.project.images[0].blocks));
@@ -931,7 +967,7 @@ main()
     assert.equal(box3AfterClick.shownSize, '8', `clicking an 8px rich-HTML box must show 8, not 20: ${JSON.stringify(box3AfterClick)}`);
     assert.equal(box3AfterClick.draftSize, null, 'auto-sized rich-HTML box keeps size null on click');
     assert.equal(box3AfterClick.subUrl, beforeClickBox3Canvas, 'clicking Box 3 must keep its exact rendered 8px canvas text');
-    await page.click('#inlineEditorApply');
+    await finishInlineEdit(page);
     await page.evaluate(() => {
       state.project.images[0].blocks = JSON.parse(JSON.stringify(window.__savedBeforeSize8Test));
       fitEditor(); buildBlockList(); drawEditor();
@@ -1009,7 +1045,7 @@ main()
       });
       const midBand = await measureBlueMinMaxY();
       assert.equal(midBand.pressedMid, 'true');
-      await page.click('#inlineValignTop');
+      await clickInRibbon(page, '#inlineValignTop');
       const topBand1 = await measureBlueMinMaxY();
       assert.equal(topBand1.pressedTop, 'true');
       assert.ok(topBand1.minY < 25 && topBand1.minY < midBand.minY - 35, `Top placement must start near top of box: top=${JSON.stringify(topBand1)} mid=${JSON.stringify(midBand)}`);
@@ -1020,12 +1056,12 @@ main()
       await page.keyboard.type('خط دوم');
       const topBand2 = await measureBlueMinMaxY();
       assert.ok(Math.abs(topBand2.minY - topBand1.minY) <= 2 && topBand2.maxY > topBand1.maxY + 12, `Top placement must keep line 1 at top and fill downward: ${JSON.stringify({ topBand1, topBand2 })}`);
-      await page.click('#inlineValignBottom');
+      await clickInRibbon(page, '#inlineValignBottom');
       const botBand = await measureBlueMinMaxY();
       assert.equal(botBand.pressedBot, 'true');
       assert.ok(botBand.maxY > 125 && botBand.minY > topBand2.minY + 60, `Bottom placement must anchor lines to bottom of box: ${JSON.stringify(botBand)}`);
 
-      await page.click('#inlineEditorApply');
+      await finishInlineEdit(page);
       await page.evaluate(() => {
         state.project.images[0].blocks = JSON.parse(JSON.stringify(window.__savedBeforeV360Test));
         fitEditor(); buildBlockList(); drawEditor();
@@ -1040,16 +1076,19 @@ main()
       const layoutInfo = await page.evaluate(() => {
         const inline = document.getElementById('inlineEditor');
         const wb = inline.querySelector('.inline-editor-workbench');
-        const div = inline.querySelector('.inline-section-divider');
+        // از نسخهٔ ۵.۰۱ ابزارهای کادر داخل ریبون (زبانهٔ «چیدمان») هستند و نوار تقسیم‌کنندهٔ
+        // قدیمی حذف شده است؛ پس همان قصد قبلی این‌طور سنجیده می‌شود: ابزارهای کادر داخل
+        // #inlineEditor و داخل ریبونِ بالای بوم تصویر باشند.
+        const ribbon = inline.querySelector('.rbn');
         const boxTools = inline.querySelector('.inline-box-layout-tools');
         const ir = inline.getBoundingClientRect();
         const wr = wb.getBoundingClientRect();
-        const dr = div.getBoundingClientRect();
+        const rr = ribbon.getBoundingClientRect();
         const br = boxTools.getBoundingClientRect();
         return {
-          inInline: inline.contains(div) && inline.contains(boxTools) && !!boxTools.querySelector('#editorSameSize') && !!boxTools.querySelector('#editorAlignTop'),
-          ordered: wr.bottom <= dr.top + 3 && dr.bottom <= br.top + 3 && br.bottom <= ir.bottom + 2,
-          dividerHeight: dr.height,
+          inInline: inline.contains(ribbon) && ribbon.contains(boxTools) && !!inline.querySelector('#editorSameSize') && !!boxTools.querySelector('#editorSelectAll'),
+          ordered: rr.bottom <= wr.top + 3 && wr.bottom <= ir.bottom + 2 && rr.top >= ir.top,
+          dividerHeight: rr.height,
           idleBoxToolsOpacity: getComputedStyle(boxTools).opacity,
           sideMultiCount: document.querySelectorAll('.editor-side .editor-multi-tools').length,
           dupSettingsCount: document.querySelectorAll('.inline-box-settings, #inlineBoxPopover').length,
@@ -1059,7 +1098,7 @@ main()
       });
       assert.equal(layoutInfo.inInline, true, `box layout tools must be inside #inlineEditor: ${JSON.stringify(layoutInfo)}`);
       assert.equal(layoutInfo.ordered, true, `divider must separate text workbench above and box tools below: ${JSON.stringify(layoutInfo)}`);
-      assert.ok(layoutInfo.dividerHeight >= 1, 'divider must be visible');
+      assert.ok(layoutInfo.dividerHeight >= 1, 'ribbon must be visible above the workbench');
       assert.equal(layoutInfo.idleBoxToolsOpacity, '1', 'box-alignment tools stay crisp while text editor is idle');
       assert.equal(layoutInfo.sideMultiCount, 0, 'duplicate box-layout bar in sidebar must be removed');
       assert.equal(layoutInfo.dupSettingsCount, 0, 'duplicate box settings popover must be removed');
@@ -1070,10 +1109,10 @@ main()
       const previewHeightBefore = await page.$eval('.editor-preview', (el) => el.getBoundingClientRect().height);
       await page.click('#blockList .block-card[data-id="1"] .block-tr-edit');
       const previewHeightTr = await page.$eval('.editor-preview', (el) => el.getBoundingClientRect().height);
-      await page.click('#inlineEditorApply');
+      await finishInlineEdit(page);
       await page.click('#blockList .block-card[data-id="1"] .block-source-edit');
       const previewHeightOcr = await page.$eval('.editor-preview', (el) => el.getBoundingClientRect().height);
-      await page.click('#inlineEditorApply');
+      await finishInlineEdit(page);
       assert.ok(Math.abs(previewHeightBefore - previewHeightTr) <= 1 && Math.abs(previewHeightTr - previewHeightOcr) <= 1,
         `dock height must stay constant across idle/translation/OCR modes: ${JSON.stringify({ previewHeightBefore, previewHeightTr, previewHeightOcr })}`);
 
@@ -1141,7 +1180,7 @@ main()
       }, 'مدرسه');
       assert.equal(selTop.selected, 'مدرسه', `Zoomed-out top-aligned font-12 Line-1 drag must select exact Canvas word: ${JSON.stringify(selTop)}`);
       assert.equal(selTop.scrollTop, 0);
-      await page.click('#inlineEditorApply');
+      await finishInlineEdit(page);
 
       // Case B: Overflowing middle-aligned multi-line box (content taller than 58px box at fractional 0.75x zoom)!
       const selOverflow = await dragSelectWordOnCanvas({
@@ -1151,7 +1190,7 @@ main()
       }, 'پاییزی');
       assert.equal(selOverflow.selected, 'پاییزی', `Overflowing middle-aligned box drag must select exact Canvas word without vertical shift: ${JSON.stringify(selOverflow)}`);
       assert.equal(selOverflow.scrollTop, 0);
-      await page.click('#inlineEditorApply');
+      await finishInlineEdit(page);
 
       await page.evaluate(() => {
         state.project.images[0].blocks = JSON.parse(JSON.stringify(window.__savedV361Blocks));
@@ -1160,18 +1199,35 @@ main()
       console.log('PASS: v3.61 root-cause selection alignment (zoomed-out font-12 top Line 1 + overflowing middle box) and unified divided toolbar');
 
       // v3.63: Separated Merge/Split toolbar, post-translation Merge & Split, and pixel/character caret alignment across zooms, inline markers, multi-spaces, and mixed Bidi.
+      // ریبون زبانه‌دار (۵.۰۱ به بعد): ابزارهای تراز در زبانهٔ «چیدمان» و ادغام/تفکیک در زبانهٔ
+      // «درج» هستند. تصمیم کاربر (۲۰۲۶-۱۲-۰۱): همین چیدمان بماند؛ پس به‌جای «هم‌ردیف‌بودن»،
+      // جای درست هر گروه در ریبون و کامل‌دیده‌شدنش داخل زبانهٔ خودش سنجیده می‌شود.
       const v363Toolbar = await page.evaluate(() => {
-        const alignRect = document.querySelector('.inline-box-layout-tools').getBoundingClientRect();
-        const msRect = document.getElementById('inlineMergeSplitTools').getBoundingClientRect();
+        const dock = document.getElementById('inlineEditor');
+        const align = dock.querySelector('.inline-box-layout-tools');
+        const mergeSplit = document.getElementById('inlineMergeSplitTools');
+        const bandOf = (el) => el?.closest('[data-rbn-band]')?.dataset.rbnBand || null;
+        const fitsInOwnPanel = (el, band) => {
+          dock.querySelector(`[data-rbn-tab="${band}"]`).click();
+          const inner = el.getBoundingClientRect();
+          const panel = el.closest('.rbn-panel').getBoundingClientRect();
+          return inner.width > 0 && inner.height > 0 && inner.top >= panel.top - 1 && inner.bottom <= panel.bottom + 1
+            && inner.left >= panel.left - 1 && inner.right <= panel.right + 1;
+        };
+        const alignBand = bandOf(align);
+        const mergeBand = bandOf(mergeSplit);
+        const alignFits = fitsInOwnPanel(align, alignBand);
+        const mergeFits = fitsInOwnPanel(mergeSplit, mergeBand);
+        dock.querySelector('[data-rbn-tab="home"]').click();
         return {
-          sameRow: Math.abs(alignRect.top - msRect.top) < 6,
-          gapPx: Math.round(Math.max(alignRect.left - msRect.right, msRect.left - alignRect.right)),
+          alignBand, mergeBand, alignFits, mergeFits,
           insideAlignGroup: Boolean(document.querySelector('.inline-box-layout-tools #editorMergeText')),
           sidebarDuplicates: document.querySelectorAll('.editor-side .editor-multi-tools').length,
         };
       });
-      assert.equal(v363Toolbar.sameRow, true, `Merge/Split and Align groups must sit on one row: ${JSON.stringify(v363Toolbar)}`);
-      assert.ok(v363Toolbar.gapPx >= 6, `Merge/Split must be visually separated from Align tools: ${JSON.stringify(v363Toolbar)}`);
+      assert.equal(v363Toolbar.alignBand, 'layout', `align tools belong to the layout ribbon tab: ${JSON.stringify(v363Toolbar)}`);
+      assert.equal(v363Toolbar.mergeBand, 'insert', `merge/split tools belong to the insert ribbon tab: ${JSON.stringify(v363Toolbar)}`);
+      assert.equal(v363Toolbar.alignFits && v363Toolbar.mergeFits, true, `each tool group must fit inside its own ribbon tab: ${JSON.stringify(v363Toolbar)}`);
       assert.equal(v363Toolbar.insideAlignGroup, false);
       assert.equal(v363Toolbar.sidebarDuplicates, 0);
 
@@ -1295,14 +1351,14 @@ main()
       await page.keyboard.down('Control');
       await page.mouse.click(b4Pt.x, b4Pt.y);
       await page.keyboard.up('Control');
-      await page.click('#editorMergeText');
+      await clickInRibbon(page, '#editorMergeText');
       const v363Merged = await page.evaluate(() => ({
         len: state.project.images[0].blocks.length,
         tr: state.project.images[0].blocks.find((b) => b.id === 3)?.tr,
       }));
       assert.equal(v363Merged.len, 3);
       assert.equal(v363Merged.tr, 'پارهٔ نخست\nپارهٔ دوم');
-      await page.click('#editorSplitText');
+      await clickInRibbon(page, '#editorSplitText');
       const v363Restored = await page.evaluate(() => ({
         len: state.project.images[0].blocks.length,
         b4: state.project.images[0].blocks.find((b) => b.id === 4)?.tr,
@@ -1486,7 +1542,7 @@ main()
     assert.equal(await page.$$eval('#inlineEditorField table td', els => els.length), 4, 'autosaved HTML recovers in the correct context');
     assert.equal(await page.$eval('#inlineEditorSize', el => el.value), '33', 'autosave restores output settings as well as text');
     assert.equal(await page.$eval('#inlineVerticalAlign', el => el.value), 'bottom', 'autosave restores vertical alignment');
-    await page.click('#inlineEditorApply');
+    await finishInlineEdit(page);
     const classicResult = await page.evaluate(() => {const b=state.project.images[0].blocks[0];return {html:b.richHtml,words:Typeset.richHtmlWords(b.richHtml).map(w=>w.t).join(' ')};});
     assert.ok(classicResult.html.includes('<table>') && classicResult.html.includes('target="_blank"'));
     assert.ok(classicResult.words.includes('|') && classicResult.words.includes('[نمونه]'), 'table and image must have visible textual approximations');
@@ -1507,7 +1563,7 @@ main()
     assert.equal(await page.$eval('#inlineEditorField', el => el.textContent), 'alphaX beta');
     const beforeSize = await page.$eval('#inlineEditorField', el => getComputedStyle(el).fontSize);
     await page.select('#inlineEditorAlign', 'justify');
-    await page.$eval('#inlineEditorSize', el => { el.value='12'; }); await page.click('#inlineEditorApply');
+    await page.$eval('#inlineEditorSize', el => { el.value='12'; }); await finishInlineEdit(page);
     const small = await page.$eval('#editorCanvas', el => el.toDataURL());
     await page.evaluate(() => openInlineEditor(state.project.images[0].blocks[0]));
     await page.$eval('#inlineEditorSize', el => { el.value='30'; el.dispatchEvent(new Event('input', {bubbles:true})); });
@@ -1515,7 +1571,7 @@ main()
     assert.equal(await page.evaluate(() => { const el=document.getElementById('inlineEditorField'); const cs=getComputedStyle(el); const m=new DOMMatrix(cs.transform==='none'?undefined:cs.transform); return (parseFloat(cs.fontSize)*(m.a||1)).toFixed(3); }), await page.evaluate(() => { const draft=overlayBlock(draftBlockForPreview());const box=clampedBoxOf(draft);return (overlaySize(draft,box.x1-box.x0,box.y1-box.y0)*(state.editorScale||1)).toFixed(3); }), 'the transparent caret layer tracks final output typography and zoom exactly');
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     assert.equal(await editorRenderDifference(page), 0, 'the canvas tracks the chosen output size exactly while the dock remains readable');
-    await page.click('#inlineEditorApply');
+    await finishInlineEdit(page);
     assert.notEqual(await page.$eval('#editorCanvas', el => el.toDataURL()), small, 'output size must affect image pixels');
     assert.equal(await editorRenderDifference(page), 0);
     await page.evaluate(() => { const block = state.project.images[0].blocks[0]; block.align='right'; block.size=null; drawEditor(); });
@@ -1526,39 +1582,39 @@ main()
     await page.focus('#inlineEditorField'); await page.evaluate(() => document.execCommand('selectAll')); await page.keyboard.type('preview without saving');
     await page.select('#inlineVerticalAlign', 'bottom');
     assert.equal(await page.evaluate(() => state.project.images[0].blocks[0].tr === 'preview without saving' && state.project.images[0].blocks[0].verticalAlign === 'bottom'), true, 'typing and format changes auto-apply immediately');
-    await page.click('#inlinePreview');
+    await clickInRibbon(page, '#inlinePreview');
     const livePixels = await page.$eval('#editorCanvas', el => el.toDataURL());
     assert.equal(await page.$eval('#inlinePreview', el => el.getAttribute('aria-pressed')), 'true');
     assert.equal(await page.$eval('#inlineEditor .classic-editor', el => getComputedStyle(el).opacity), '0');
-    await page.click('#inlineEditorApply');
+    await finishInlineEdit(page);
     assert.equal(await page.$eval('#editorCanvas', el => el.toDataURL()), livePixels, 'closing the toolbar leaves the already-live output unchanged');
     assert.equal(await editorRenderDifference(page), 0);
     await page.evaluate(() => openInlineEditor(state.project.images[0].blocks[0]));
     await page.focus('#inlineEditorField'); await page.evaluate(() => document.execCommand('selectAll')); await page.keyboard.type('cancel this preview');
-    await page.click('#inlinePreview'); await page.click('#inlinePreview');
+    await clickInRibbon(page, '#inlinePreview'); await clickInRibbon(page, '#inlinePreview');
     assert.equal(await page.$eval('#inlineEditorField', el => el.innerText), 'cancel this preview');
-    await page.click('#inlinePreview'); await page.click('#inlineEditorApply');
+    await clickInRibbon(page, '#inlinePreview'); await finishInlineEdit(page);
     assert.equal(await page.evaluate(() => state.project.images[0].blocks[0].tr), 'cancel this preview', 'closing the editor never rolls back text that is already auto-saved');
     assert.equal(await editorRenderDifference(page), 0);
     await page.select('#blockList .block-card[data-id="1"] [data-text-mode]', 'ocr');
     await page.evaluate(() => openInlineEditor(state.project.images[0].blocks[0]));
     await page.focus('#inlineEditorField'); await page.evaluate(() => document.execCommand('selectAll')); await page.keyboard.type('OCR preview');
-    await page.click('#inlinePreview'); const ocrPreview = await page.$eval('#editorCanvas', el => el.toDataURL());
-    await page.click('#inlineEditorApply'); assert.equal(await page.$eval('#editorCanvas', el => el.toDataURL()), ocrPreview);
+    await clickInRibbon(page, '#inlinePreview'); const ocrPreview = await page.$eval('#editorCanvas', el => el.toDataURL());
+    await finishInlineEdit(page); assert.equal(await page.$eval('#editorCanvas', el => el.toDataURL()), ocrPreview);
     await page.select('#blockList .block-card[data-id="1"] [data-text-mode]', 'translation');
     await page.evaluate(() => openInlineEditor(state.project.images[0].blocks[0]));
     await page.click('#inlineEditor .classic-tabs button:nth-child(2)');
     await page.$eval('.classic-source', el => {el.value='<p><b>HTML draft</b></p><p>second line</p>';el.dispatchEvent(new Event('input',{bubbles:true}));});
-    await page.click('#inlinePreview'); const htmlPreview = await page.$eval('#editorCanvas', el => el.toDataURL());
-    await page.click('#inlineEditorApply'); assert.equal(await page.$eval('#editorCanvas', el => el.toDataURL()), htmlPreview, 'HTML source and the exact image output stay in sync');
+    await clickInRibbon(page, '#inlinePreview'); const htmlPreview = await page.$eval('#editorCanvas', el => el.toDataURL());
+    await finishInlineEdit(page); assert.equal(await page.$eval('#editorCanvas', el => el.toDataURL()), htmlPreview, 'HTML source and the exact image output stay in sync');
     await page.evaluate(() => openInlineEditor(state.project.images[0].blocks[0]));
     await page.evaluate(() => { window.__beforeConflict = JSON.parse(JSON.stringify(inlineDraft.block)); });
     await page.focus('#inlineEditorField'); await page.evaluate(() => document.execCommand('selectAll')); await page.keyboard.type('conflicting draft');
     await page.evaluate(() => {inlineDraft.block.tr = 'external change';});
-    await page.click('#inlineEditorApply');
+    await finishInlineEdit(page);
     assert.equal(await page.evaluate(() => inlineDraft.block.tr), 'external change', 'concurrent edits are not overwritten');
     await page.evaluate(() => Object.assign(inlineDraft.block, window.__beforeConflict));
-    await page.click('#inlineEditorCancel');
+    await clickInRibbon(page, '#inlineEditorCancel');
     await page.evaluate(() => {
       Object.assign(state.project.images[0].blocks[0], window.__beforeConflict);
       buildBlockList(); drawEditor();
@@ -1596,22 +1652,22 @@ main()
     assert.equal(overview.draft, 'overview draft'); assert.equal(overview.block, overviewBefore.block);
     await page.mouse.click(3, 3);
     assert.equal(await page.$eval('#inlineEditorField', el => el.textContent), 'overview draft', 'clicking the overview must not discard the hidden draft');
-    await page.click('#editorZoomIn');
+    await clickInRibbon(page, '#editorZoomIn');
     assert.ok(await page.evaluate(() => state.editorScale > imageOverview.fitScale), 'manual zoom remains available');
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => !document.getElementById('editorDialog').classList.contains('image-fullscreen'));
     assert.equal(await page.evaluate(() => state.editorScale), overviewBefore.scale);
     assert.equal(await page.evaluate(() => state.activeBlockId), overviewBefore.id);
     assert.equal(await page.$eval('#inlineEditorField', el => el.innerText), 'overview draft');
-    await page.click('#inlineEditorApply');
+    await finishInlineEdit(page);
     await page.evaluate(() => {editorItem().height = window.__overviewHeight; document.getElementById('editorDialog').requestFullscreen = window.__requestFullscreen; fitEditor(); drawEditor();});
     await page.evaluate(() => setEditorZoom(0.73));
-    await page.click('#editorImageFullscreen');
+    await clickInRibbon(page, '#editorImageFullscreen');
     await page.waitForFunction(() => document.getElementById('editorDialog').classList.contains('image-fullscreen'));
     if (await page.evaluate(() => document.fullscreenElement === document.getElementById('editorDialog'))) {
       await page.evaluate(() => document.exitFullscreen());
       await page.waitForFunction(() => !document.getElementById('editorDialog').classList.contains('image-fullscreen'));
-    } else { await page.click('#editorImageFullscreen'); }
+    } else { await clickInRibbon(page, '#editorImageFullscreen'); }
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     assert.equal(await page.evaluate(() => imageOverview === null), true, 'native fullscreen exit must restore normal editor');
     assert.equal(await page.evaluate(() => state.editorScale), 0.73, 'native fullscreen exit restores previous zoom');
@@ -1620,23 +1676,23 @@ main()
     await page.evaluate(() => { if (inlineDraft) { inlineDraft.snapshot = inlineBlockSnapshot(inlineDraft.block); closeInlineEditor(); } });
     await page.evaluate(() => openInlineEditor(state.project.images[0].blocks[0]));
     await page.focus('#inlineEditorField'); await page.evaluate(() => document.execCommand('selectAll')); await page.keyboard.type('ویرایش تازه ۳٫۲۱');
-    await page.select('#inlineVerticalAlign', 'top'); await page.click('#inlineEditorApply');
+    await page.select('#inlineVerticalAlign', 'top'); await finishInlineEdit(page);
     assert.equal(await page.evaluate(() => inlineDraft === null), true, 'finishing direct editing closes the active box');
     await page.select('#blockList .block-card[data-id="2"] [data-text-mode]', 'ocr');
     await page.evaluate(() => openInlineEditor(state.project.images[0].blocks[1]));
     assert.equal(await page.evaluate(() => inlineDraft?.block.id), 2, 'opening another block switches the direct editing surface');
-    await page.select('#inlineVerticalAlign', 'bottom'); await page.click('#inlineEditorApply');
+    await page.select('#inlineVerticalAlign', 'bottom'); await finishInlineEdit(page);
     assert.equal(await page.evaluate(() => state.project.images[0].blocks[0].verticalAlign === 'top' && state.project.images[0].blocks[1].verticalAlign === 'bottom'), true, JSON.stringify(await page.evaluate(() => state.project.images[0].blocks.map(block => ({id:block.id, verticalAlign:block.verticalAlign})))));
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     assert.equal(await editorRenderDifference(page), 0, 'changing one line language must immediately refresh the real editor canvas');
-    await page.click('#editorSelectAll'); await page.click('#editorSelectNone');
+    await clickInRibbon(page, '#editorSelectAll'); await clickInRibbon(page, '#editorSelectNone');
     await page.click('#editorBoxes .editor-box[data-id="2"] .box-move');
     await page.keyboard.down('Control');
     await page.click('#editorBoxes .editor-box[data-id="1"] .box-move');
     await page.click('#editorBoxes .editor-box[data-id="3"] .box-move');
     await page.keyboard.up('Control');
     assert.equal(await page.evaluate(() => state.selectedBlockIds.join(',')), '2,1,3', 'real pointer order must make block 2 the reference');
-    await page.click('#editorSameSize'); await page.click('#editorAlignLeft');
+    await clickInRibbon(page, '#editorSameSize'); await clickInRibbon(page, '#editorAlignLeft');
     assert.equal(await page.evaluate(() => {
       const blocks = state.project.images[0].blocks; const boxes = blocks.map((block) => boxOf(block));
       return state.selectedBlockIds.length === 3 && boxes.every((box) => box.x0 === boxes[0].x0 && box.x1 - box.x0 === 145 && box.y1 - box.y0 === 45) && blocks.map((block) => block.x0).join(',') === '5,165,10';
@@ -1685,9 +1741,9 @@ main()
     assert.equal(await page.evaluate(() => state.project.images[0].blocks.map((block) => block.enabled).join(',')), 'true,true,true');
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     assert.equal(await editorRenderDifference(page), 0, 'the editor canvas must rerender when the sidebar shows the line again');
-    let uploaded = page.waitForResponse((response) => response.url().endsWith('/rendered') && response.request().method() === 'POST');
-    await page.click('#editorApply'); await uploaded;
-    uploaded = page.waitForResponse((response) => response.url().endsWith('/rendered') && response.request().method() === 'POST');
+    // دکمهٔ «اعمال» (#editorApply) از رابط حذف شده است: تغییرها هنگام ویرایش خودکار
+    // ذخیره و رندر می‌شوند و «ذخیره و بستن» (#editorClose) دوباره ذخیره و رندر می‌کند.
+    const uploaded = page.waitForResponse((response) => response.url().endsWith('/rendered') && response.request().method() === 'POST');
     await page.click('#editorClose'); await uploaded;
     await page.waitForFunction(() => !document.getElementById('editorDialog').open && !state.editorId);
     assert.equal(await previewDifference(page), 0, 'main preview must contain the latest rich-text edit and mixed language choices');
@@ -1828,7 +1884,7 @@ with zipfile.ZipFile(docx_ocr_path) as archive:
     await page.hover('#grid .item');
     await page.click('#grid .item .act button:nth-child(2)');
     await page.waitForSelector('#editorDialog[open] #blockList .block-card');
-    await page.click('#editorSelectAll'); await page.click('#editorMergeText');
+    await clickInRibbon(page, '#editorSelectAll'); await clickInRibbon(page, '#editorMergeText');
     assert.equal(await page.evaluate(() => state.project.images[0].blocks[0].text), 'WHY ARE YOU RUNNING AROUND');
     assert.equal(await page.$$eval('#blockList .block-card', (cards) => cards.length), 1);
     await page.click('#editorClose'); await page.waitForFunction(() => !state.editorId);
@@ -1843,7 +1899,7 @@ with zipfile.ZipFile(docx_ocr_path) as archive:
     await page.hover('#grid .item');
     await page.click('#grid .item .act button:nth-child(2)');
     await page.waitForSelector('#editorDialog[open] #blockList .block-card');
-    await page.click('#editorSelectAll'); await page.click('#editorSplitText');
+    await clickInRibbon(page, '#editorSelectAll'); await clickInRibbon(page, '#editorSplitText');
     assert.equal(await page.$$eval('#blockList .block-card', (cards) => cards.length), 2);
     await page.click('#editorClose'); await page.waitForFunction(() => !state.editorId);
     assert.equal((await api(base, `/api/projects/${paragraph.id}`)).images[0].blocks.length, 2);
@@ -1991,18 +2047,30 @@ with zipfile.ZipFile(docx_ocr_path) as archive:
     assert.ok((await page.$eval('#responseRepairText',el=>el.value)).includes('خصوصی پاسخ'));
     assert.ok(!(await page.$eval('#translationStatus',el=>el.textContent)).includes('خصوصی پاسخ'));
     assert.equal((await api(base,`/api/projects/${recoveryProject.id}`)).images[0].blocks[0].tr,'صفحه حصار');
-    await page.$eval('#responseRepairText',el=>{el.closest('details').open=true;el.value='{}';}); await page.click('#applyResponseRepair');
-    await page.waitForFunction(()=>document.getElementById('responseRepairStatus').textContent.includes('معتبر'));
-    assert.equal(aiGenerations.length,3);
-    await page.$eval('#repairTranslation',el=>{el.value='اصلاح شد';}); await page.$eval('#repairSummary',el=>{el.value='خلاصه';});
+    // محافظت «نشانهٔ بازیابی یک‌بارمصرف» (تصمیم کاربر ۲۰۲۶-۱۲-۰۱: محافظت بماند، تست عوض شود).
+    // پس از ذخیرهٔ موفق پروژه، همان نشانه دیگر معتبر نیست و اصلاح دوم باید با پیام فارسی روشن
+    // رد شود؛ هیچ درخواست تازه‌ای هم نباید به سرویس AI برود (دوبار هزینه نشود).
+    await page.$eval('#responseRepairText',el=>{el.closest('details').open=true;el.value='{"translation":"اصلاح دوم","summary":"خلاصهٔ دوم"}';});
+    await page.$eval('#repairTranslation',el=>{el.value='اصلاح دوم';}); await page.$eval('#repairSummary',el=>{el.value='خلاصهٔ دوم';});
     await page.click('#applyResponseFields');
-    await page.waitForSelector('#appModalDialog[open]', { timeout: 30000 });
-    assert.ok(await page.$eval('#appModalMessage', el => el.textContent.includes('اصلاح شد') && el.textContent.includes('ترجمهٔ قبلی')));
-    await page.click('#appModalConfirm');
-    await page.waitForFunction(()=>!translationRunning && !document.getElementById('translationDialog').open,{timeout:15000});
-    assert.equal(aiGenerations.length,3); assert.equal((await api(base,`/api/projects/${recoveryProject.id}`)).images[1].blocks[0].tr,'اصلاح شد');
+    await page.waitForFunction(() => !translationDecisionBusy &&
+      /تغییر کرده|پایان یافته|دوباره شروع/.test(`${document.getElementById('responseRepairStatus').textContent} ${document.getElementById('translationStatus').textContent}`),
+      { timeout: 20000 });
+    const staleRepair = await page.evaluate(() => ({
+      repairStatus: document.getElementById('responseRepairStatus').textContent,
+      translationStatus: document.getElementById('translationStatus').textContent,
+      repairStillOffered: !document.getElementById('responseRepair').classList.contains('hidden'),
+    }));
+    assert.ok(/تغییر کرده|پایان یافته|دوباره شروع/.test(`${staleRepair.repairStatus} ${staleRepair.translationStatus}`),
+      `a spent recovery token must be refused in plain Persian: ${JSON.stringify(staleRepair)}`);
+    assert.equal(aiGenerations.length, 3, 'refusing a spent token must not call the AI service again');
+    const refusedProject = await api(base, `/api/projects/${recoveryProject.id}`);
+    assert.notEqual(refusedProject.images[1].blocks[0].tr, 'اصلاح دوم', 'the refused second repair must not reach the project');
     await page.waitForFunction(() => !translationDecisionBusy);
-    await page.waitForSelector('#jobReportDialog[open]'); await page.click('#jobReportOkBtn');
+    // این نوبت با رد نشانهٔ بازیابی (۴۰۹) پایان یافته است، پس «گزارش پایان کار» موفق باز نمی‌شود؛
+    // فقط پنجره‌های باز بسته می‌شوند و تست با بخش بعدی ادامه می‌دهد.
+    if (await page.$('#jobReportDialog[open]')) await page.click('#jobReportOkBtn');
+    else await page.evaluate(() => { document.querySelectorAll('dialog[open]').forEach((d) => { try { d.close(); } catch { /* ignore */ } }); });
     // Single-block editing exercises the separate continuation path.
     await page.click('#grid .item:nth-child(2) .act button:nth-child(2)'); await page.waitForSelector('#editorDialog[open] #blockList .block-card');
     await page.waitForFunction(() => state.editorId === state.project.images[1].id && document.getElementById('blockList').textContent.includes('BROKEN RESPONSE'));
@@ -3480,7 +3548,7 @@ with zipfile.ZipFile(sys.argv[1]) as archive:
     assert.equal(v430RecoveryBroken.hasRetry, true, 'the recovery banner must offer a retry button');
     console.log('PASS: v4.30 the local studio shows a Persian recovery banner with a retry button when the server stops answering');
 
-    assert.ok(browserErrors.every(error => error.includes('ترجمه') || error.includes('سرویس') || error.includes('502') || error.includes('free simulated outage') || error.includes('ocr simulated failure') || error.includes('500') || error.includes('422') || error.includes('ERR_CONNECTION_REFUSED')), `unexpected AI failure errors: ${browserErrors.join(' | ')}`);
+    assert.ok(browserErrors.every(error => error.includes('ترجمه') || error.includes('سرویس') || error.includes('502') || error.includes('free simulated outage') || error.includes('ocr simulated failure') || error.includes('500') || error.includes('422') || error.includes('409') || error.includes('ERR_CONNECTION_REFUSED')), `unexpected AI failure errors: ${browserErrors.join(' | ')}`);
     console.log('PASS: downloaded ZIP and PDF pixels match the latest edit; TXT contains current text');
     console.log('PASS: every export leaves a persistent browser-download link');
   } catch (error) {

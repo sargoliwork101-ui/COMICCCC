@@ -61,8 +61,12 @@ function main(args = process.argv.slice(2)) {
     console.error('گزینهٔ نامعتبر. گزینه‌ها: --list --browser --real-ocr');
     return 2;
   }
-  const python = process.env.COMIC_STUDIO_PYTHON || path.join(ROOT, 'python_app', '.venv',
+  // مسیر پایتون به venv یک ماشین قفل نیست: اگر venv مخزن نبود، پایتون سیستم استفاده می‌شود
+  // تا تستر در هر ماشینی که وابستگی‌ها را دارد اجرا شود (ایراد «spawnSync ... ENOENT»).
+  const venvPython = path.join(ROOT, 'python_app', '.venv',
     process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
+  const python = process.env.COMIC_STUDIO_PYTHON
+    || (fs.existsSync(venvPython) ? venvPython : (process.platform === 'win32' ? 'python' : 'python3'));
   const npmCli = process.env.npm_execpath;
   if (!npmCli) {
     console.error('تستر را با npm run test:studio اجرا کنید.');
@@ -74,7 +78,10 @@ function main(args = process.argv.slice(2)) {
     return 0;
   }
   const directory = path.join(ROOT, '.cache', 'test-reports', new Date().toISOString().replace(/[:.]/g, '-'));
-  const results = execute(suites.map(suite => ({ ...suite, env: { COMIC_STUDIO_PYTHON: python, ...suite.env } })), directory);
+  // PYTHONPATH: پوشهٔ python_app تا `import comic_studio` حتی وقتی بسته در محیط نصب نشده باشد
+  // هم کار کند (تستر روی هر ماشینی و با هر مفسری قابل اجرا بماند).
+  const pythonPath = [path.join(ROOT, 'python_app'), process.env.PYTHONPATH].filter(Boolean).join(path.delimiter);
+  const results = execute(suites.map(suite => ({ ...suite, env: { COMIC_STUDIO_PYTHON: python, PYTHONPATH: pythonPath, ...suite.env } })), directory);
   const omitted = [!args.includes('--browser') && 'browser', !args.includes('--real-ocr') && 'real-ocr'].filter(Boolean);
   const appVersion = fs.readFileSync(path.join(ROOT, 'python_app/comic_studio/__init__.py'), 'utf8').match(/APP_VERSION = "([^"]+)"/)?.[1];
   const summary = { testerVersion: VERSION, appVersion, completedAt: new Date().toISOString(), results, omitted,
