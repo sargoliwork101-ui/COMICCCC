@@ -1,3 +1,9 @@
+// دسترسی به سایت‌ها از core/host-access.js می‌آید؛ اگر در دسترس نبود (مثلاً در تست)، مانع کار نشو.
+const hostAccess = window.HostAccess || {
+  originsFor: () => [], hostsOf: () => [], missing: async () => [],
+  request: async () => true, requestAll: async () => true
+};
+
 // A shared, keyboard-accessible confirmation for popup tools and updates.
 let popupConfirmationPending = false;
 window.extConfirm = (message, options = {}) => {
@@ -132,6 +138,52 @@ const hideStatus = () => {
   statusBox.classList.add('hidden');
 };
 
+// ---------- اجازهٔ دسترسی به سایت‌ها (۳.۴۰) ----------
+// برای هر سایت تازه یک‌بار می‌پرسیم؛ اگر کاربر «همیشه اجازه بده» را بزند، دیگر پرسیده نمی‌شود.
+const siteAccessBar = document.getElementById('siteAccessBar');
+let siteAccessPending = [];
+const hideSiteAccess = () => { if (siteAccessBar) siteAccessBar.classList.add('hidden'); };
+const showSiteAccess = (urls, note = '') => {
+  if (!siteAccessBar) return;
+  const hosts = hostAccess.hostsOf(hostAccess.originsFor(urls));
+  if (!hosts.length) { hideSiteAccess(); return; }
+  siteAccessPending = urls;
+  document.getElementById('siteAccessText').textContent =
+    (note ? note + ' ' : '') + `برای کار با ${hosts.slice(0, 2).join(' و ')}` +
+    `${hosts.length > 2 ? ` و ${hosts.length - 2} سایت دیگر` : ''} اجازه لازم است.`;
+  siteAccessBar.classList.remove('hidden');
+};
+const refreshSiteAccess = async () => {
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!tab || !tab.url || !/^https?:/i.test(tab.url)) { hideSiteAccess(); return; }
+    const missing = await hostAccess.missing([tab.url]);
+    if (missing.length) showSiteAccess([tab.url]); else hideSiteAccess();
+  } catch { hideSiteAccess(); }
+};
+if (siteAccessBar) {
+  document.getElementById('siteAccessGrant').addEventListener('click', async () => {
+    const ok = await hostAccess.request(await hostAccess.missing(siteAccessPending));
+    if (ok) { hideSiteAccess(); setStatus('اجازهٔ این سایت ثبت شد.'); await refreshSiteAccess(); }
+    else showError('اجازه داده نشد. بدون اجازه، دریافت تصویر و ترجمهٔ این سایت ممکن نیست.');
+  });
+  document.getElementById('siteAccessAll').addEventListener('click', async () => {
+    const ok = await hostAccess.requestAll();
+    if (ok) { hideSiteAccess(); setStatus('دسترسی به همهٔ سایت‌ها ثبت شد؛ از این به بعد پرسیده نمی‌شود.'); }
+    else showError('اجازهٔ کلی داده نشد. هر بار برای سایت تازه یک‌بار می‌پرسیم.');
+  });
+  // هنگام بازشدن پنجره هیچ درخواستی فرستاده نمی‌شود؛ نوار اجازه فقط وقتی لازم شد ظاهر می‌شود.
+}
+
+// اگر صفحهٔ جاری اجازه ندارد، به‌جای خطای گنگ، نوار اجازه را نشان بده.
+async function requirePageAccess(url, actionLabel) {
+  const missing = await hostAccess.missing([url]);
+  if (!missing.length) return true;
+  showSiteAccess([url], `برای ${actionLabel}،`);
+  showError(`${actionLabel} بدون اجازهٔ این سایت ممکن نیست؛ بالای همین پنجره «اجازه بده» را بزن.`);
+  return false;
+}
+
 const aiSettingsBtn = document.getElementById('aiSettingsBtn');
 if (aiSettingsBtn) {
   aiSettingsBtn.addEventListener('click', async () => {
@@ -141,6 +193,19 @@ if (aiSettingsBtn) {
     } catch (error) {
       showError('بازکردن تنظیمات هوش مصنوعی ناموفق بود: ' + (error && error.message ? error.message : error));
       aiSettingsBtn.disabled = false;
+    }
+  });
+}
+
+const sitesBtn = document.getElementById('sitesBtn');
+if (sitesBtn) {
+  sitesBtn.addEventListener('click', async () => {
+    sitesBtn.disabled = true;
+    try {
+      await chrome.tabs.create({ url: chrome.runtime.getURL('src/permissions/permissions.html'), active: true });
+    } catch (error) {
+      showError('بازکردن صفحهٔ دسترسی به سایت‌ها ناموفق بود: ' + (error && error.message ? error.message : error));
+      sitesBtn.disabled = false;
     }
   });
 }
@@ -234,6 +299,7 @@ if (translatePageBtn) {
       if (!['http:', 'https:'].includes(pageUrl.protocol) || isWebStore) {
         throw new Error('ترجمه فقط روی صفحه‌های وب معمولی انجام می‌شود؛ صفحه‌های داخلی مرورگر و فروشگاه افزونه پشتیبانی نمی‌شوند.');
       }
+      if (!(await requirePageAccess(tab.url, 'ترجمهٔ صفحه'))) return;
       const engine = PAGE_TRANSLATION_ENGINES.has(pageTranslationEngineValue) ? pageTranslationEngineValue : 'google';
       try {
         const existingCopy = await chrome.tabs.sendMessage(tab.id, {
@@ -316,6 +382,7 @@ startBtn.addEventListener('click', async () => {
       showError('تب فعالی برای اسکن پیدا نشد. لطفاً ابتدا صفحهٔ موردنظر را باز کنید.');
       return;
     }
+    if (!(await requirePageAccess(tab.url, 'شروع کار'))) return;
     // مرحلهٔ ۱: کاوش همهٔ فریم‌ها برای پیدا کردن فریم اصلی reader گوگل‌بوک (در صفحات edition داخل iframe است)
     let injectionTarget = { tabId: tab.id };
     try {

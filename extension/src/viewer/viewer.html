@@ -8,6 +8,17 @@
   <link rel="stylesheet" href="../shared/studio-ui.css">
 </head>
 <body>
+  <div id="hostAccessBar" class="host-access-bar hidden" role="alert" aria-live="polite">
+    <div class="host-access-body">
+      <p id="hostAccessText" class="host-access-text"></p>
+      <p class="host-access-hint">این اجازه فقط برای همین سایت‌هاست و هر وقت بخواهی از «تنظیمات › دسترسی به سایت‌ها» پس گرفته می‌شود.</p>
+    </div>
+    <div class="host-access-actions">
+      <button type="button" id="hostAccessGrant" class="host-access-btn primary">اجازه بده</button>
+      <button type="button" id="hostAccessAll" class="host-access-btn">همهٔ سایت‌ها، یک‌بار برای همیشه</button>
+      <button type="button" id="hostAccessSkip" class="host-access-btn quiet">بی‌خیال</button>
+    </div>
+  </div>
   <header class="topbar">
     <div class="topbar-in">
       <div class="brand">
@@ -18,7 +29,7 @@
         </div>
       </div>
       <div class="topbar-side">
-        <span class="version-pill">نسخهٔ ۳.۳۹</span>
+        <span class="version-pill">نسخهٔ ۳.۴۰</span>
         <details class="top-menu" id="topMenu">
           <summary aria-label="منوی ابزارها" title="پروفایل، OCR و ترجمه">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
@@ -314,6 +325,7 @@
   <script src="../core/ai-translate.js"></script>
   <script src="../core/pdf-import-store.js"></script>
   <script src="../core/item-bank.js"></script>
+  <script src="../core/host-access.js"></script>
   <script src="output-dialog.js"></script>
   <script src="result-dialog.js"></script>
   <script src="viewer.js"></script>

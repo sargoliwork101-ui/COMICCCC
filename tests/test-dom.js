@@ -98,7 +98,7 @@ window.Blob = Blob;
 window.indexedDB = require('fake-indexeddb').indexedDB;
 window.IDBKeyRange = require('fake-indexeddb').IDBKeyRange;
 
-const scripts = ['../extension/vendor/jspdf.umd.min.js', '../extension/src/core/pdfbuilder.js', '../extension/vendor/tesseract.min.js', '../extension/src/core/ocr.js', '../extension/src/core/typeset.js', '../extension/src/core/translate.js', '../extension/src/core/ai-translate.js', '../extension/src/core/pdf-import-store.js', '../extension/src/core/item-bank.js', '../extension/src/viewer/viewer.js', '../extension/src/viewer/trans.js'];
+const scripts = ['../extension/vendor/jspdf.umd.min.js', '../extension/src/core/pdfbuilder.js', '../extension/vendor/tesseract.min.js', '../extension/src/core/ocr.js', '../extension/src/core/typeset.js', '../extension/src/core/translate.js', '../extension/src/core/ai-translate.js', '../extension/src/core/pdf-import-store.js', '../extension/src/core/item-bank.js', '../extension/src/core/host-access.js', '../extension/src/viewer/viewer.js', '../extension/src/viewer/trans.js'];
 for (const f of scripts) {
   const code = fs.readFileSync(path.join(__dirname, f), 'utf8');
   try {
@@ -132,8 +132,8 @@ const $ = (id) => window.document.getElementById(id);
   check('manifest name and action title use HASAYA', manifest.name === 'HASAYA' &&
     manifest.action.default_title === 'HASAYA');
   check('extension remains Manifest V3', manifest.manifest_version === 3);
-  check('manifest and viewer version badge are synchronized at 3.39', manifest.version === '3.39' &&
-    window.document.querySelector('.version-pill').textContent.includes('۳.۳۹'));
+  check('manifest and viewer version badge are synchronized at 3.40', manifest.version === '3.40' &&
+    window.document.querySelector('.version-pill').textContent.includes('۳.۴۰'));
   const viewerCss = fs.readFileSync(path.join(ROOT, 'src/viewer/viewer.css'), 'utf8');
   check('topbar keeps the hamburger visible while the page scrolls',
     /\.topbar\s*\{[^}]*position:\s*sticky;[^}]*top:\s*0;/s.test(viewerCss));

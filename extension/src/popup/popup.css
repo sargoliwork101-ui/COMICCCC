@@ -97,3 +97,16 @@ body #deepSearch:checked::before{background:white;left:14px}
 /* A compact home must expand for a fixed confirmation dialog in Chrome's popup. */
 body:has(#extModal:not(.hidden)){min-height:360px}
 #extModal .ext-modal-card{max-height:calc(100vh - 32px);overflow-y:auto}
+
+/* نوار اجازهٔ دسترسی به سایت‌ها (۳.۴۰) */
+.site-access-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
+  margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(217,119,6,.5);
+  background: rgba(46,32,12,.9); color: #ffe6c2; }
+.site-access-bar.hidden { display: none; }
+.site-access-bar p { margin: 0; font: 700 12px/1.8 'Vazirmatn', sans-serif; flex: 1 1 190px; }
+.site-access-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.site-access-btn { border: 1px solid rgba(255,214,163,.42); background: rgba(255,255,255,.06); color: #ffe6c2;
+  font: 700 11px 'Vazirmatn', sans-serif; padding: 7px 11px; border-radius: 9px; cursor: pointer; }
+.site-access-btn:hover { border-color: #ffd6a3; }
+.site-access-btn.primary { background: #d97706; border-color: #d97706; color: #1b1206; }
+.site-access-btn.primary:hover { background: #f59e0b; border-color: #f59e0b; }

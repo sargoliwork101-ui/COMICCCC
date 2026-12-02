@@ -314,6 +314,47 @@ let receivingPdfImport = false;
 // آخرین نسخهٔ دریافت‌شدهٔ هر تبدیل؛ برای پذیرش PDF بعدی از همان زبانه بدون ورود تکراری یک نسخه.
 let lastReceivedPdfImportKey = '';
 
+// ---------- اجازهٔ دسترسی به سایت‌ها ----------
+// پیش از هر بارگیری، اگر برای سایت‌های تصویرها اجازه نداریم، همین‌جا (با کلیک کاربر) می‌پرسیم.
+function askHostAccess(missing) {
+  const bar = $('hostAccessBar');
+  const text = $('hostAccessText');
+  const grant = $('hostAccessGrant');
+  const all = $('hostAccessAll');
+  const skip = $('hostAccessSkip');
+  const hosts = HostAccess.hostsOf(missing);
+  const shown = hosts.slice(0, 3).join('، ') + (hosts.length > 3 ? ` و ${hosts.length - 3} سایت دیگر` : '');
+  text.textContent = missing.length === 1
+    ? `برای دریافت تصاویر این سایت اجازه لازم است: ${shown}`
+    : `برای دریافت تصاویر، به این سایت‌ها اجازه لازم است: ${shown}`;
+  bar.classList.remove('hidden');
+  return new Promise((resolve) => {
+    const finish = (value, message) => {
+      bar.classList.add('hidden');
+      grant.removeEventListener('click', onGrant);
+      all.removeEventListener('click', onAll);
+      skip.removeEventListener('click', onSkip);
+      if (message) setStatus(message);
+      resolve(value);
+    };
+    const onGrant = async () => { finish(await HostAccess.request(missing)); };
+    const onAll = async () => { finish(await HostAccess.requestAll()); };
+    const onSkip = () => finish(false);
+    grant.addEventListener('click', onGrant);
+    all.addEventListener('click', onAll);
+    skip.addEventListener('click', onSkip);
+    grant.focus();
+  });
+}
+
+async function ensureHostAccess(urls) {
+  const missing = await HostAccess.missing(urls);
+  if (!missing.length) return true;
+  const granted = await askHostAccess(missing);
+  if (!granted) setStatus('بدون اجازهٔ دسترسی، تصویری دریافت نمی‌شود.');
+  return granted;
+}
+
 // ---------- دانلود تصاویر ----------
 async function setRefererRule(pageUrl) {
   try {
@@ -2693,7 +2734,13 @@ async function main() {
     try { window.ItemBank.clear(); } catch { /* بی‌اهمیت */ }
   });
 
-  await loadAll(items);
+  // دریافت تصویرها بدون اجازهٔ سایت ممکن نیست؛ اگر کاربر اجازه نداد، کارت‌ها با پیام روشن می‌مانند.
+  if (await ensureHostAccess((job.urls || []).concat(job.pageUrl ? [job.pageUrl] : []))) {
+    await loadAll(items);
+  } else {
+    items.forEach((it) => { it.state = 'failed'; it.error = 'اجازهٔ دسترسی به این سایت داده نشد'; it.selected = false; refreshCard(it); });
+    setTaskTitle('بدون اجازهٔ دسترسی، تصویری دریافت نشد');
+  }
   if (standalonePdfWorkspace) await openPdfImportTab();
 }
 

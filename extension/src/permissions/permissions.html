@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HASAYA — دسترسی به سایت‌ها</title>
+  <link rel="stylesheet" href="../shared/style.css">
+  <link rel="stylesheet" href="permissions.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-in">
+      <div class="brand">
+        <span class="brand-logo"><img src="../../assets/icons/icon128.png" alt=""></span>
+        <div class="brand-text">
+          <h1>HASAYA</h1>
+          <p>دسترسی به سایت‌ها — هر سایت را خودت انتخاب می‌کنی</p>
+        </div>
+      </div>
+      <div class="topbar-side">
+        <span class="version-pill">نسخهٔ ۳.۴۰</span>
+        <button type="button" id="closePage" class="plain-btn">بستن</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>چرا افزونه اجازه می‌پرسد؟</h2>
+      <p>
+        HASAYA تصویرها را از سایتی که خودت باز کرده‌ای می‌گیرد. برای همین لازم است مرورگر اجازهٔ همان سایت را بدهد.
+        از نسخهٔ ۳.۴۰ افزونه در زمان نصب هیچ اجازهٔ دائمی برای «همهٔ سایت‌ها» نمی‌گیرد؛ هر سایت تازه را یک‌بار می‌پرسد.
+        اگر ترجیح می‌دهی یک‌بار برای همیشه اجازه بدهی و دیگر پرسیده نشود، از بخش پایین استفاده کن.
+      </p>
+    </section>
+
+    <section class="card" id="blanketCard">
+      <h2>دسترسی همیشگی به همهٔ سایت‌ها</h2>
+      <p class="state" id="blanketState">در حال بررسی…</p>
+      <p class="hint">
+        با روشن‌کردن این گزینه، دیگر برای هیچ سایتی پرسیده نمی‌شود. با خاموش‌کردنش، دوباره برای هر سایت تازه یک‌بار می‌پرسیم.
+        سایت‌هایی که تا حالا اجازه داده‌ای در فهرست پایین می‌مانند.
+      </p>
+      <div class="actions">
+        <button type="button" id="blanketToggle" class="btn">در حال بررسی…</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>سایت‌هایی که اجازه داده‌ای</h2>
+      <div id="siteList" class="site-list" aria-live="polite"></div>
+      <p id="emptySites" class="hint hidden">هنوز به هیچ سایتی اجازه نداده‌ای.</p>
+      <div class="actions">
+        <button type="button" id="revokeAll" class="btn danger">لغو همهٔ اجازه‌های سایتی</button>
+      </div>
+    </section>
+
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+    <p class="footnote">این صفحه همان «تنظیمات افزونه» است؛ از دکمهٔ سپر در پنجرهٔ HASAYA هم باز می‌شود.</p>
+  </main>
+
+  <script src="../core/host-access.js"></script>
+  <script src="permissions.js"></script>
+</body>
+</html>

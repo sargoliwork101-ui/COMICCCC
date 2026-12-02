@@ -484,3 +484,19 @@ kbd { display: inline-block; padding: 1px 7px; border-radius: 7px; border: 1px s
   .grid { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; }
   .top-menu > summary { width: 36px; height: 36px; }
 }
+
+/* نوار اجازهٔ دسترسی به سایت‌ها (۳.۴۰) */
+.host-access-bar { position: sticky; top: 0; z-index: 70; display: flex; flex-wrap: wrap; gap: 10px 16px;
+  align-items: center; justify-content: space-between; padding: 12px clamp(12px, 4vw, 28px);
+  border-bottom: 1px solid rgba(217,119,6,.45); background: rgba(46,32,12,.96); color: #ffe6c2; }
+.host-access-bar.hidden { display: none; }
+.host-access-body { flex: 1 1 320px; min-width: 0; }
+.host-access-text { margin: 0; font: 700 13px/1.8 'Vazirmatn', sans-serif; }
+.host-access-hint { margin: 3px 0 0; font: 500 11px/1.8 'Vazirmatn', sans-serif; color: #d9b184; }
+.host-access-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.host-access-btn { border: 1px solid rgba(255,214,163,.42); background: rgba(255,255,255,.06); color: #ffe6c2;
+  font: 700 12px 'Vazirmatn', sans-serif; padding: 8px 14px; border-radius: 10px; cursor: pointer; }
+.host-access-btn:hover { border-color: #ffd6a3; background: rgba(255,255,255,.12); }
+.host-access-btn.primary { background: #d97706; border-color: #d97706; color: #1b1206; }
+.host-access-btn.primary:hover { background: #f59e0b; border-color: #f59e0b; }
+.host-access-btn.quiet { background: transparent; border-color: rgba(255,214,163,.28); color: #d9b184; }

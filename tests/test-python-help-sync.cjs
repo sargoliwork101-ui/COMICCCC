@@ -5,8 +5,8 @@ require('../python_app/comic_studio/static/help-guide.js');
 const guide=globalThis.ComicHelpGuide;
 const overview=guide.HELP_SECTIONS.find(s=>s.id==='overview');
 const text=overview.features.join(' ');
-for(const phrase of ['۳.۳۹','راهنمای کامل افزونه','ذخیره و بازیابی چیدمان','OCR و ترجمه حذف نشده‌اند','دکمهٔ جداگانهٔ فقط OCR ندارد','ذخیرهٔ متن‌ها (TXT)','هر سه روش','۳.۲۸ گروه «ورود فایل'])assert.ok(text.includes(phrase),phrase);
-// The extension is at 3.39; the guide must not keep advertising an older release.
+for(const phrase of ['۳.۴۰','راهنمای کامل افزونه','ذخیره و بازیابی چیدمان','OCR و ترجمه حذف نشده‌اند','دکمهٔ جداگانهٔ فقط OCR ندارد','ذخیرهٔ متن‌ها (TXT)','هر سه روش','۳.۲۸ گروه «ورود فایل'])assert.ok(text.includes(phrase),phrase);
+// The extension is at 3.40; the guide must not keep advertising an older release.
 assert.ok(!text.includes('نسخهٔ ۳.۱۶')&&!text.includes('نسخهٔ ۳.۱۵'));
 // Pin the cache-busting query to whatever APP_VERSION currently is, so a version
 // bump cannot leave the guide cached at an older revision.
@@ -21,4 +21,4 @@ assert.ok(assetVersions.length >= 10, `expected every static asset to be cache-b
 const staleVersions = [...new Set(assetVersions)].filter(v => v !== appVersion);
 assert.deepEqual(staleVersions, [], `assets still cached under ${staleVersions.join(', ')} but APP_VERSION is ${appVersion}`);
 assert.ok(indexHtml.includes(`/help-guide.js?v=${appVersion}`), `help-guide.js must be cache-busted with ${appVersion}`);
-console.log(`PASS: Python help revision ${appVersion} documents extension 3.39 without changing Studio features`);
+console.log(`PASS: Python help revision ${appVersion} documents extension 3.40 without changing Studio features`);

@@ -78,14 +78,15 @@
         "API هر ماژول با نام سراسری همان فایل منتشر می‌شود؛ نام تابع‌ها را بدون به‌روزکردن مصرف‌کننده‌ها عوض نکن."
       ],
       "files": {
-        "extension/src/core/pdfbuilder.js": "ساخت PDF از تصویرها (هر تصویر یک صفحه، چسبیده یا اندازهٔ یکسان)",
-        "extension/src/core/ocr.js": "OCR محلی با Tesseract و گروه‌بندی خط‌ها به حباب/بلوک",
-        "extension/src/core/typeset.js": "پاک‌کردن متن قدیمی و نوشتن ترجمهٔ فارسی روی تصویر",
-        "extension/src/core/translate.js": "ترجمهٔ آنلاین (Google با جایگزین MyMemory)",
         "extension/src/core/ai-translate.js": "ترجمه با سرویس AI انتخابی کاربر (Gemini/OpenAI/OpenRouter/AvalAI)",
+        "extension/src/core/host-access.js": "مجوز اختیاری دسترسی به سایت‌ها: پرسیدن، ثبت و پس‌گرفتن اجازه",
+        "extension/src/core/item-bank.js": "انبار موقت تصویرها روی دیسک برای کتاب‌های بلند (IndexedDB)",
+        "extension/src/core/ocr.js": "OCR محلی با Tesseract و گروه‌بندی خط‌ها به حباب/بلوک",
         "extension/src/core/page-translation.js": "کمکی‌های ایمن متن صفحه برای کپی ترجمه‌شده (بدون بازنویسی HTML)",
         "extension/src/core/pdf-import-store.js": "انبار IndexedDB بین تب پیش‌نمایش و تب تبدیل PDF",
-        "extension/src/core/item-bank.js": "انبار موقت تصویرها روی دیسک برای کتاب‌های بلند (IndexedDB)"
+        "extension/src/core/pdfbuilder.js": "ساخت PDF از تصویرها (هر تصویر یک صفحه، چسبیده یا اندازهٔ یکسان)",
+        "extension/src/core/translate.js": "ترجمهٔ آنلاین (Google با جایگزین MyMemory)",
+        "extension/src/core/typeset.js": "پاک‌کردن متن قدیمی و نوشتن ترجمهٔ فارسی روی تصویر"
       }
     },
     {
@@ -175,6 +176,24 @@
         "extension/src/ai-settings/settings.html": "ساختار صفحهٔ تنظیمات API",
         "extension/src/ai-settings/settings.css": "ظاهر صفحهٔ تنظیمات API",
         "extension/src/ai-settings/settings.js": "ذخیره/حذف کلیدها، انتخاب مدل و تست اتصال هر سرویس"
+      }
+    },
+    {
+      "id": "extension-permissions",
+      "title": "دسترسی به سایت‌ها (تنظیمات افزونه)",
+      "purpose": "صفحه‌ای که از دکمهٔ سپر پنجرهٔ popup یا «تنظیمات افزونه» باز می‌شود: نمایش سایت‌های مجاز، روشن و خاموش‌کردن اجازهٔ همیشگی، و لغو اجازهٔ هر سایت. مجوز همهٔ سایت‌ها اختیاری است و در زمان نصب پرسیده نمی‌شود.",
+      "entry": [
+        "دکمهٔ سپر در popup",
+        "تنظیمات افزونه (chrome://extensions → Options)"
+      ],
+      "rules": [
+        "هیچ مجوز اجباری برای خواندن دادهٔ سایت‌ها در manifest اضافه نمی‌شود.",
+        "هر درخواست اجازه از یک کلیک کاربر شروع می‌شود."
+      ],
+      "files": {
+        "extension/src/permissions/permissions.html": "ساختار صفحهٔ دسترسی",
+        "extension/src/permissions/permissions.css": "ظاهر صفحهٔ دسترسی",
+        "extension/src/permissions/permissions.js": "منطق فهرست سایت‌ها، کلید همیشگی و لغو اجازه"
       }
     },
     {
@@ -441,6 +460,7 @@
         "tests/test-errors.js": "حالت‌های خطا و پیام‌های فارسی",
         "tests/test-extension-browser.cjs": "کرومیوم واقعی: پنج صفحهٔ افزونه و Tesseract واقعی",
         "tests/test-extension-help.cjs": "راهنمای افزونه: فصل‌ها، لینک‌ها و کنترل‌های آیکونی",
+        "tests/test-extension-permissions.js": "نگهبان دسترسی به سایت‌ها: نبود مجوز اجباری، منطق اجازه و صفحهٔ مدیریت آن",
         "tests/test-extension-studio-ui.cjs": "هم‌شکلی ظاهری صفحه‌های افزونه با Studio",
         "tests/test-gbooks-background.js": "مسیر Google Books در پس‌زمینه",
         "tests/test-gbooks-popup.js": "مسیر Google Books در popup (ورق‌زدن و شناسهٔ صفحه)",

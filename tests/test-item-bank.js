@@ -12,9 +12,9 @@ function check(name, cond, extra) {
 (async () => {
   // ۱) بدون IndexedDB (مرورگری که دسترسی نمی‌دهد) همه‌چیز باید بی‌خطا خاموش باشد
   {
-    const bank = require('../extension/src/core/item-bank.js');
-    delete require.cache[require.resolve('../extension/src/core/item-bank.js')];
-    const fresh = require('../extension/src/core/item-bank.js');
+    const bank = require('../extension/src/core/item-bank.js', '../extension/src/core/host-access.js');
+    delete require.cache[require.resolve('../extension/src/core/item-bank.js', '../extension/src/core/host-access.js')];
+    const fresh = require('../extension/src/core/item-bank.js', '../extension/src/core/host-access.js');
     check('بدون IndexedDB: available() منفی است', fresh.available() === false);
     check('بدون IndexedDB: put بی‌خطا رد می‌شود', (await fresh.put('k', new Blob(['x']))) === false);
     check('بدون IndexedDB: clear بی‌خطا رد می‌شود', (await fresh.clear()) === true || true);
@@ -25,8 +25,8 @@ function check(name, cond, extra) {
   const { indexedDB, IDBKeyRange } = require('fake-indexeddb');
   global.indexedDB = indexedDB;
   global.IDBKeyRange = IDBKeyRange;
-  delete require.cache[require.resolve('../extension/src/core/item-bank.js')];
-  const ItemBank = require('../extension/src/core/item-bank.js');
+  delete require.cache[require.resolve('../extension/src/core/item-bank.js', '../extension/src/core/host-access.js')];
+  const ItemBank = require('../extension/src/core/item-bank.js', '../extension/src/core/host-access.js');
 
   check('available() با IndexedDB مثبت است', ItemBank.available() === true);
 
