@@ -98,7 +98,7 @@
 
 <!-- modules:begin -->
 
-> این بخش خودکار ساخته می‌شود (23 ماژول، 167 فایل).
+> این بخش خودکار ساخته می‌شود (23 ماژول، 168 فایل).
 > برای تغییر متن آن، `module-map.json` را ویرایش و `npm run docs:modules` را اجرا کنید؛
 > ویرایش دستی این بخش با تست نگهبان رد می‌شود.
 
@@ -599,7 +599,7 @@
 - هر باگ رفع‌شده یک تست رگرسیون می‌گیرد.
 - تست نباید به مسیر پایتون یا venv یک ماشین خاص وابسته باشد.
 
-**فایل‌ها (39)**
+**فایل‌ها (40)**
 
 | فایل | کارش |
 |---|---|
@@ -637,6 +637,7 @@
 | `python_app/tests/test_security.py` | تست امنیت: مسیرها، ZIP، هدرها و DNS rebinding |
 | `python_app/tests/test_sessions.py` | تست ردیابی تب‌های مرورگر |
 | `python_app/tests/test_storage_paths.py` | تست مسیر داده و جابه‌جایی پوشه |
+| `python_app/tests/test_studio_element_ids.py` | نگهبان شناسه‌های عناصر رابط: هر شناسه یا در HTML هست یا کد می‌سازد یا با دلیل در فهرست مجاز است |
 | `python_app/tests/test_table_ocr.py` | تست OCR جدول‌ها |
 | `python_app/tests/test_text_preparation.py` | تست آماده‌سازی متن برای ترجمه |
 | `python_app/tests/test_translation.py` | تست موتورهای ترجمه، کلیدها و خطاها |

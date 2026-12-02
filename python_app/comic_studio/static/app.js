@@ -10614,6 +10614,7 @@ function bindEvents() {
   [['editorAlignLeft', 'left'], ['editorAlignCenter', 'center'], ['editorAlignRight', 'right'], ['editorAlignTop', 'top'], ['editorAlignMiddle', 'middle'], ['editorAlignBottom', 'bottom']].forEach(([id, direction]) => $(id).addEventListener('click', () => alignSelectedBoxes(direction)));
   // The standalone «پیش‌نمایش» button was removed: inlinePreview already shows
   // the result live, so this is kept only for older cached markup.
+  // این شناسهٔ بازمانده در python_app/tests/test_studio_element_ids.py ثبت شده است.
   $('editorApply')?.addEventListener('click', () => applyEditor().catch((error) => toast(error.message, true)));
   $('editorClose').addEventListener('click', () => closeEditor(false).catch((error) => toast(error.message, true)));
   $('editorApproveClose')?.addEventListener('click', () => closeEditor(true).catch((error) => toast(error.message, true)));
@@ -10631,6 +10632,7 @@ function bindEvents() {
   $('editorDialog').addEventListener('cancel', (event) => { event.preventDefault(); if (classicEditor?.hasOpenModal?.()) classicEditor.closeModal(); else if (imageOverview) exitImageOverview().catch((error) => toast(error.message, true)); else if (inlineDraft) closeInlineEditor(); else closeEditor(false).catch((error) => toast(error.message, true)); });
   // The "پایان ویرایش کادر" button is gone: saving is done from the top bar.
   // The handler stays guarded so old cached markup cannot throw.
+  // این شناسهٔ بازمانده هم در python_app/tests/test_studio_element_ids.py ثبت شده است.
   $('inlineEditorApply')?.addEventListener('click', applyInlineEditor);
   document.querySelector('#inlineEditor [data-rbn]')?.addEventListener('click', (event) => {
     const pin = event.target.closest('[data-rbn-pin]');
