@@ -3450,16 +3450,23 @@ def test_v400_optional_custom_storage_migration_validation_and_roundtrip(tmp_pat
     assert Path(w_env["TEMP"]).resolve() == (custom_root / "models" / "tmp").resolve()
 
     # Even if user had a stale HF_HOME on C:\, ocr_worker._configure_cache_dirs overrides it to models_root!
-    old_hf = os.environ.get("HF_HOME")
+    # این تابع، env فرایند فعلی را عوض می‌کند (از جمله TMPDIR/TEMP/TMP)؛ پس همهٔ کلیدها باید
+    # برگردانده شوند. اگر TMPDIR باقی بماند، ابزارهای بعدی (مثل کرومیوم تست‌های مرورگر) فایل‌هایشان را
+    # در همان مسیر موقت می‌سازند و تست‌های دیگر به‌صورت تصادفی می‌شکنند — همان لرزش قدیمی.
+    cache_keys = ("HF_HOME", "HUGGINGFACE_HUB_CACHE", "PADDLE_PDX_CACHE_HOME", "TORCH_HOME",
+                  "XDG_CACHE_HOME", "TMPDIR", "TEMP", "TMP")
+    env_before = {key: os.environ.get(key) for key in cache_keys}
     try:
         os.environ["HF_HOME"] = "/stale/c_drive/hf"
         worker_mod._configure_cache_dirs(custom_root / "models")
         assert Path(os.environ["HF_HOME"]).resolve() == (custom_root / "models" / "hf").resolve()
     finally:
-        if old_hf is None:
-            os.environ.pop("HF_HOME", None)
-        else:
-            os.environ["HF_HOME"] = old_hf
+        for key, value in env_before.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+    assert {key: os.environ.get(key) for key in cache_keys} == env_before, "محیط فرایند پس از تنظیم کش‌ها نباید تغییر کند"
 
     # Standard install_packages routes --target into <custom_root>/models/site-packages when custom dir is active
     pip_cmds: list[list[str]] = []

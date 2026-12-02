@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "HASAYA",
-  "version": "3.40",
+  "version": "3.41",
   "description": "HASAYA — دانلود کمیک و وب‌تون به‌صورت PDF یا تصاویر جدا، با کیفیت اصلی",
   "permissions": [
     "activeTab",
@@ -10,6 +10,16 @@
     "declarativeNetRequest",
     "downloads",
     "clipboardWrite"
+  ],
+  "host_permissions": [
+    "https://translate.googleapis.com/*",
+    "https://api.mymemory.translated.net/*",
+    "https://generativelanguage.googleapis.com/*",
+    "https://api.openai.com/*",
+    "https://openrouter.ai/*",
+    "https://api.avalai.ir/*",
+    "https://api.github.com/*",
+    "https://codeload.github.com/*"
   ],
   "optional_host_permissions": [
     "<all_urls>"

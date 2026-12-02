@@ -19,7 +19,37 @@ const pause = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 // ---------- ۱) manifest: مجوز اجباری سراسری حذف شده، اختیاری شده ----------
 const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'extension/manifest.json'), 'utf8'));
-check('no required host permission for all sites', !('host_permissions' in manifest), manifest.host_permissions);
+const requiredHosts = manifest.host_permissions || [];
+check('no required host permission for all sites',
+  !requiredHosts.some((pattern) => pattern.includes('<all_urls>') || pattern === '*://*/*'), requiredHosts);
+check('required host permissions name only the fixed services',
+  JSON.stringify(requiredHosts) === JSON.stringify([
+    'https://translate.googleapis.com/*', 'https://api.mymemory.translated.net/*',
+    'https://generativelanguage.googleapis.com/*', 'https://api.openai.com/*',
+    'https://openrouter.ai/*', 'https://api.avalai.ir/*',
+    'https://api.github.com/*', 'https://codeload.github.com/*'
+  ]), requiredHosts);
+
+// هر نشانی‌ای که کدِ افزونه مستقیم صدا می‌زند باید یا در مجوز محدود باشد یا سایت کاربر (با پرسش).
+const LINK_ONLY_HOSTS = new Set(['aistudio.google.com', 'platform.openai.com', 'docs.avalai.ir', 'openrouter.ai/docs', 'books.google.com']);
+const requiredHostSet = new Set(requiredHosts.map((pattern) => String(pattern).replace(/^https:\/\//, '').replace(/\/\*$/, '')));
+const codeHosts = new Map();
+(function walk(dir) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) { if (!['vendor', 'assets'].includes(entry.name)) walk(full); }
+    else if (entry.name.endsWith('.js')) {
+      const text = fs.readFileSync(full, 'utf8');
+      for (const match of text.matchAll(/https:\/\/([a-z0-9.-]+\.[a-z]{2,})/gi)) {
+        const host = match[1].toLowerCase();
+        if (!codeHosts.has(host)) codeHosts.set(host, path.relative(ROOT, full));
+      }
+    }
+  }
+})(SRC);
+const uncovered = [...codeHosts.keys()].filter((host) => !requiredHostSet.has(host) && !LINK_ONLY_HOSTS.has(host));
+check('every fixed service host the code calls has a narrow host permission',
+  uncovered.length === 0, uncovered.map((host) => `${host} (${codeHosts.get(host)})`));
 check('all-sites access is optional now',
   Array.isArray(manifest.optional_host_permissions) && manifest.optional_host_permissions.includes('<all_urls>'),
   manifest.optional_host_permissions);
