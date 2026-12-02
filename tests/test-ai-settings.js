@@ -50,8 +50,11 @@ const pause = () => new Promise((resolve) => setTimeout(resolve, 0));
   const $ = (id) => window.document.getElementById(id);
   check('settings page loads the same local key used by the viewer and webpage translator',
     calls.gets[0] === key && $('provider').value === 'openai' && $('model').value === 'gpt-4o-mini');
+  // از ۳.۳۹ کلید ذخیره‌شده داخل خانه نوشته نمی‌شود؛ فقط نشانهٔ چهار نویسهٔ آخر دیده می‌شود.
   check('existing API profile, OCR enable switch, and translation instructions are restored',
-    $('aiEnabled').checked && $('profiles').querySelector('input[type=password]').value === 'secret-existing' && $('skill').value === 'ترجمهٔ روان');
+    $('aiEnabled').checked && $('profiles').querySelector('input[type=password]').value === '' &&
+    /••••ting$/.test($('profiles').querySelector('.profile-key-tag').textContent.trim()) &&
+    $('skill').value === 'ترجمهٔ روان', $('profiles').querySelector('.profile-key-tag').textContent);
   check('legacy AI setting is migrated to the selected page translation engine', $('pageEngine').value === 'ai');
   check('translation engine choices include Google, MyMemory, and the selected AI service',
     [...$('pageEngine').options].map((option) => option.value).join(',') === 'google,mymemory,ai');

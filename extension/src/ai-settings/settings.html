@@ -55,9 +55,16 @@
           <label>کلیدهای API</label>
           <p class="help">می‌توانید چند کلید ثبت کنید؛ افزونه آن‌ها را به ترتیب امتحان می‌کند. «تست» یک جملهٔ ثابت را برای سنجش تولید ترجمه می‌فرستد، نه متن صفحه یا کمیک.</p>
         </div>
-        <button id="addProfile" class="btn secondary" type="button">افزودن کلید</button>
+        <div class="profile-heading-actions">
+          <button id="addProfile" class="btn secondary" type="button">افزودن کلید</button>
+          <button id="clearAllKeys" class="btn secondary danger" type="button" aria-pressed="false">پاک‌کردن همهٔ کلیدها</button>
+        </div>
       </div>
       <div id="profiles" class="profiles" aria-live="polite"></div>
+      <p class="key-safety-note" id="keySafetyNote">
+        <strong>کلیدها بدون رمزنگاری روی همین دستگاه ذخیره می‌شوند.</strong>
+        کلید در حافظهٔ محلی همین مرورگر می‌ماند و به هیچ سروری جز خودِ سرویس ترجمه فرستاده نمی‌شود، اما هر کسی که به این پروفایل مرورگر دسترسی داشته باشد می‌تواند آن را ببیند. اگر کامپیوتر مشترک است، کلید را از پنل سرویس با سقف مصرف بسازید و در پایان کار با «پاک‌کردن همهٔ کلیدها» بردارید. در صفحه فقط چهار نویسهٔ آخر کلید نمایش داده می‌شود.
+      </p>
       <p id="keyHelp" class="help"></p>
 
       <div class="field">

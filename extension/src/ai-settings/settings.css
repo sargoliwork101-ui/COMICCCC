@@ -20,7 +20,7 @@ h1 { margin: 2px 0 4px; font-size: clamp(20px, 4vw, 26px); }
 .profile-heading { flex-direction: row; justify-content: space-between; align-items: center; gap: 12px; }
 .profile-heading > div { display: flex; flex-direction: column; gap: 3px; }
 .profiles { display: flex; flex-direction: column; gap: 9px; }
-.profile-row { display: grid; grid-template-columns: minmax(80px, .8fr) minmax(110px, 1.5fr) auto auto; gap: 7px; align-items: start; }
+.profile-row { display: grid; grid-template-columns: minmax(80px, .8fr) minmax(110px, 1.5fr) auto auto auto; gap: 7px; align-items: center; }
 .profile-row input { font-size: 12px; }
 .profile-row .profile-name { direction: rtl; }
 .profile-row .profile-key { direction: ltr; text-align: left; }
@@ -38,5 +38,17 @@ h1 { margin: 2px 0 4px; font-size: clamp(20px, 4vw, 26px); }
   body { padding: 18px 12px 32px; }
   .profile-row { grid-template-columns: 1fr; }
   .profile-row .profile-status { grid-column: 1; }
+  .profile-row .profile-key-tag { justify-self: start; }
   .profile-row button { justify-self: start; }
 }
+
+/* محافظت از کلیدها (۳.۳۹): نشانهٔ کلید و هشدار ذخیرهٔ بدون رمز */
+.profile-heading{flex-wrap:wrap}
+.profile-heading > div:first-child{min-width:0;flex:1 1 220px}
+.profile-heading > .profile-heading-actions{display:flex;flex-direction:row;align-items:center;gap:8px;flex:0 0 auto;flex-wrap:nowrap}
+.profile-heading-actions .btn{white-space:nowrap}
+.profile-key-tag{font-size:11px;color:var(--muted);direction:ltr;white-space:nowrap;justify-self:start;padding:0 2px}
+.profile-key-tag.missing{color:var(--muted);opacity:.85}
+.key-safety-note{margin:8px 0 4px;padding:8px 10px;border:1px solid var(--line, #3a3f52);border-inline-start:3px solid #d97706;border-radius:8px;background:rgba(217,119,6,.08);font-size:12px;line-height:1.9;color:var(--text, inherit)}
+.key-safety-note strong{display:block;margin-bottom:2px}
+#clearAllKeys.armed{border-color:#dc2626;color:#fecaca;background:rgba(220,38,38,.18)}

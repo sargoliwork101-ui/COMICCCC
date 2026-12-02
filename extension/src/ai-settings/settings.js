@@ -43,11 +43,30 @@ function renderProfiles() {
     name.autocomplete = 'off'; name.placeholder = `کلید ${index + 1}`;
     name.setAttribute('aria-label', `نام دلخواه کلید ${index + 1}`);
     name.addEventListener('input', () => { profile.name = name.value; });
+    // محافظت (۳.۳۹): کلید ذخیره‌شده هرگز در فرم نوشته نمی‌شود. خانهٔ کلید خالی می‌ماند و فقط
+    // چهار نویسهٔ آخر به‌صورت نشانه دیده می‌شود؛ هر چیزی که کاربر تایپ کند جای کلید قبلی می‌نشیند.
     const key = document.createElement('input');
-    key.type = 'password'; key.className = 'profile-key'; key.value = profile.apiKey;
-    key.autocomplete = 'off'; key.spellcheck = false; key.placeholder = 'کلید API';
+    key.type = 'password'; key.className = 'profile-key'; key.value = '';
+    key.autocomplete = 'off'; key.spellcheck = false;
     key.setAttribute('aria-label', `کلید API شمارهٔ ${index + 1}`);
-    key.addEventListener('input', () => { profile.apiKey = key.value; });
+    const savedTag = document.createElement('span');
+    savedTag.className = 'profile-key-tag';
+    const syncKeyTag = () => {
+      const hasKey = !!profile.apiKey;
+      if (hasKey) {
+        // بخش ماسک‌شده در جهت چپ‌به‌راست و ایزوله نمایش داده می‌شود تا با متن فارسی قاطی نشود.
+        const mask = document.createElement('bdi');
+        mask.dir = 'ltr';
+        mask.textContent = AiTranslateTools.maskTail(profile.apiKey);
+        savedTag.replaceChildren(document.createTextNode('ذخیره‌شده '), mask);
+      } else {
+        savedTag.textContent = 'بدون کلید';
+      }
+      savedTag.classList.toggle('missing', !hasKey);
+      key.placeholder = hasKey ? 'کلید ذخیره شده است — برای تغییر، کلید تازه را تایپ کنید' : 'کلید API';
+    };
+    key.addEventListener('input', () => { profile.apiKey = key.value; syncKeyTag(); });
+    syncKeyTag();
     const status = document.createElement('span');
     status.className = 'profile-status'; status.setAttribute('role', 'status');
     const test = document.createElement('button');
@@ -81,7 +100,7 @@ function renderProfiles() {
       renderProfiles();
       await saveSettings();
     });
-    row.append(name, key, test, remove, status);
+    row.append(name, key, savedTag, test, remove, status);
     container.appendChild(row);
   });
 }
@@ -207,6 +226,45 @@ $('addProfile').addEventListener('click', async () => {
 });
 $('saveSettings').addEventListener('click', async () => {
   await saveSettings();
+});
+
+// پاک‌کردن همهٔ کلیدها: دو کلیک پشت‌سرهم (تأیید دومرحله‌ای) تا با یک کلیک اشتباهی هیچ کلیدی از
+// دست نرود. کلیدها فقط کلید پاک می‌شوند؛ نام پروفایل‌ها، مدل‌ها و بقیهٔ تنظیمات می‌مانند.
+const CLEAR_CONFIRM_MS = 8000;
+let clearArmedUntil = 0;
+let clearResetTimer = null;
+function resetClearButton() {
+  clearArmedUntil = 0;
+  if (clearResetTimer) { clearTimeout(clearResetTimer); clearResetTimer = null; }
+  const button = $('clearAllKeys');
+  button.textContent = 'پاک‌کردن همهٔ کلیدها';
+  button.classList.remove('armed');
+  button.setAttribute('aria-pressed', 'false');
+}
+$('clearAllKeys').addEventListener('click', async () => {
+  const total = providerIds.reduce((sum, provider) =>
+    sum + state.providerData[provider].profiles.filter((profile) => profile.apiKey).length, 0);
+  if (!total) {
+    setStatus('هیچ کلید ذخیره‌شده‌ای برای پاک‌کردن نیست.');
+    resetClearButton();
+    return;
+  }
+  if (Date.now() > clearArmedUntil) {
+    clearArmedUntil = Date.now() + CLEAR_CONFIRM_MS;
+    $('clearAllKeys').textContent = `تأیید پاک‌کردن ${total} کلید`;
+    $('clearAllKeys').classList.add('armed');
+    $('clearAllKeys').setAttribute('aria-pressed', 'true');
+    setStatus(`برای پاک‌کردن ${total} کلید ذخیره‌شده، دوباره همین دکمه را بزنید (تا ۸ ثانیه).`, true);
+    clearResetTimer = setTimeout(() => { if (Date.now() >= clearArmedUntil) resetClearButton(); }, CLEAR_CONFIRM_MS + 200);
+    return;
+  }
+  for (const provider of providerIds) {
+    state.providerData[provider].profiles.forEach((profile) => { profile.apiKey = ''; });
+  }
+  renderProfiles();
+  await saveSettings();
+  resetClearButton();
+  setStatus('همهٔ کلیدهای ذخیره‌شده از این دستگاه پاک شدند؛ برای ترجمهٔ هوش مصنوعی دوباره کلید وارد کنید.');
 });
 
 loadSettings();
